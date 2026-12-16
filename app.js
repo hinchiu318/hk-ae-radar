@@ -1,0 +1,1967 @@
+/**
+ * 全港急症室實時輪候雷達前端主程式（支援繁體中文 / 英文雙語切換）
+ */
+
+(function () {
+  "use strict";
+
+  const {
+    DISTRICTS,
+    DISTRICT_BY_ID,
+    META_BY_TC,
+    META_BY_EN_NORM,
+    parseDurationMinutes,
+    estimateTravel,
+    getWaitStatus,
+    formatDuration,
+  } = window.HKRadarGeo;
+  const RadarMap = window.HKRadarMap;
+
+  const HA_AED_TC_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json";
+  const HA_AED_EN_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json";
+
+  const AUTO_REFRESH_SECONDS = 300; // 5 分鐘
+  const STORAGE_KEYS = {
+    THEME: "hk_ae_radar_theme",
+    LANG: "hk_ae_radar_lang",
+    LOCATION: "hk_ae_radar_location",
+    REGION: "hk_ae_radar_region",
+  };
+
+  const QUICK_DISTRICT_IDS = [
+    "yau_tsim_mong",
+    "central_western",
+    "wan_chai",
+    "kwun_tong",
+    "sha_tin",
+    "tsuen_wan",
+    "tuen_mun",
+    "yuen_long",
+    "sai_kung_tko",
+  ];
+
+  const I18N = {
+    zh: {
+      htmlLang: "zh-HK",
+      pageTitle: "全港急症室實時輪候雷達 · HK A&E Waiting Time Radar",
+      brandTitle: "全港急症室實時輪候雷達",
+      brandSub: "HK A&E Waiting Time Radar · 醫管局官方 Open Data · 零廣告",
+      refreshTitle: "每 5 分鐘自動向醫管局 API 更新",
+      refreshLabel: "自動刷新",
+      refreshBtn: "立即更新",
+      langSwitch: "EN",
+      darkLabel: "深色",
+      lightLabel: "淺色",
+      sourceLive: "官方即時數據",
+      sourceStale: "緩存備援數據",
+      officialTimePrefix: "醫管局最後更新：",
+      syncedAt: (t) => `（已於 ${t} 同步）`,
+      staleFallback: "現正顯示上次緩存資料，稍後將自動重試更新。",
+      kpiFastest: "全港最短輪候（次緊急/非緊急中位數）",
+      kpiSlowest: "全港最長輪候（次緊急/非緊急中位數）",
+      kpiDist: "18 間急症室實時狀態分佈",
+      kpiResus: "搶救／危急個案提示",
+      resusCount: (n) => `${n} 間處理中`,
+      resusSub: (t1, t2) => `危殆 ${t1} 間 · 危急 ${t2} 間（可能影響非緊急進度）`,
+      colorGreen: "綠",
+      colorYellow: "黃",
+      colorOrange: "橙",
+      colorRed: "紅",
+      locationTitle: "📍 我喺邊區？",
+      locationDesc: "選擇你身處嘅地區或用 GPS 定位，即刻幫你對比「最近醫院」同「計埋車程整體最快睇到醫生」嘅選擇",
+      selectDistrictPlaceholder: "— 請選擇你身處地區 —",
+      regionGroupHk: "香港島",
+      regionGroupKln: "九龍",
+      regionGroupNt: "新界及離島",
+      gpsBtn: "📡 GPS 自動定位",
+      gpsLocating: "📡 定位中...",
+      clearLoc: "清除位置",
+      quickLabel: "快選：",
+      recPlaceholderHtml:
+        "👆 點選上方地區或按 <strong>GPS 自動定位</strong>，即時比較「最近醫院」與「計埋車程整體最快見醫生」建議！",
+      locStatusGps: (lat, lng) =>
+        `<span>📡 已使用 <strong>GPS 定位</strong>（${lat}, ${lng}）估算全港醫院距離及車程</span>`,
+      locStatusDistrict: (name) => `<span>📍 已選擇所在地區：<strong>${name}</strong></span>`,
+      badgeNearest: "📍 距離最近醫院",
+      badgeFastest: "⚡ 計埋車程整體最快",
+      sameHospitalNearest: "目前同時係最快見醫生選擇",
+      distOnlyApprox: (km) => `距離僅約 ${km} km`,
+      sameHospitalFastest: "最近醫院已經係目前整體最快選擇 ✓",
+      fasterBy: (dur) => `比去最近醫院預計快約 ${dur} 見到醫生！`,
+      similarToNearest: "與最近醫院相若",
+      metricDist: "直線距離",
+      metricTravel: "估算車程",
+      metricWait: "急症室輪候",
+      metricTotal: "預計總耗時",
+      approxKm: (km) => `約 ${km} km`,
+      approxDur: (dur) => `約 ${dur}`,
+      splitTravelLegend: (mins) => `🟦 車程 ${mins} 分鐘`,
+      splitWaitLegend: (wait) => `⏱️ 醫院輪候 ${wait}`,
+      navBtnShort: "🗺️ Google Maps 導航",
+      travelDisclaimerHtml:
+        "💡 車程按直線距離配合香港道路繞行系數及過海隧道緩衝估算（僅供非緊急參考，未計即時塞車）。如屬危殆／嚴重急症，請立即致電 <strong>999</strong> 或前往最近急症室，切勿因輪候時間延誤求醫！",
+      tabAll: "全部",
+      tabHk: "港島",
+      tabKln: "九龍",
+      tabNt: "新界及離島",
+      searchPlaceholder: "搜尋醫院、地區或英文名...",
+      sortWait: "排序：最短輪候時間",
+      sortTotalEnabled: "排序：車程＋輪候最快",
+      sortTotalDisabled: "排序：車程＋輪候最快（需先選地區）",
+      sortDistEnabled: "排序：直線距離最近",
+      sortDistDisabled: "排序：直線距離最近（需先選地區）",
+      statusFilterLabel: "色標說明 / 篩選：",
+      legendAll: "全部顯示",
+      legendGreen: "綠 · 較快（≤ 1 小時）",
+      legendYellow: "黃 · 一般（1.5–2 小時）",
+      legendOrange: "橙 · 繁忙（2.5–3 小時）",
+      legendRed: "紅 · 爆滿（> 3 小時）",
+      mapTitle: "🗺️ 全港急症室實時地圖雷達",
+      mapDesc: "地圖同步顯示篩選後各醫院色標及輪候時間，點擊圖釘可查看詳情、路線距離或即時導航",
+      mapFitAll: "顯示全港",
+      mapFitNear: "聚焦附近",
+      mapCollapse: "收合地圖",
+      mapExpand: "展開地圖",
+      mapTileWarning: "地圖底圖暫時未能載入，醫院位置及輪候標記仍可正常點擊查看。",
+      errorTitle: "⚠️ 暫時未能載入醫管局即時數據",
+      errorMsg: (err) => `未能讀取醫管局即時 API（${err}）。請檢查網絡後點擊重試。`,
+      retryBtn: "重試連線",
+      resultsCount: (shown, total) => `顯示 ${shown} / ${total} 間公立醫院急症室`,
+      resultsHint: "主要色標及排序以第 IV 及 V 類（次緊急及非緊急）中位數輪候時間為準",
+      emptyText: "找不到符合篩選條件嘅急症室，請嘗試更改分區或清除搜尋關鍵字。",
+      resetFilters: "重設全部篩選",
+      alertT1Multi: "🚨 多名危殆病人搶救中",
+      alertT1: "🔴 正處理第 I 類危殆個案",
+      alertT2Multi: "🚨 多名危急病人搶救中",
+      alertT2: "🟠 正處理第 II 類危急個案",
+      waitT45Label: "次緊急 / 非緊急（第 IV & V 類）",
+      waitMedianSub: "中位數（50% 病人）",
+      waitP95Label: "大部份病人 (95%)",
+      waitP95Val: (v) => `${v} 內`,
+      triageT1: "第 I 類危殆",
+      triageT2: "第 II 類危急",
+      triageT3: "第 III 類緊急",
+      triageT3Most: (v) => `大部份 ${v}`,
+      cardDistLabel: "直線距離",
+      cardTravelLabel: "估算車程",
+      cardFerryLabel: "預估連渡輪",
+      cardTotalLabel: "車程＋輪候",
+      copyBtn: "複製",
+      copyTitle: "複製電話號碼",
+      focusMapBtn: "📍 地圖查看",
+      toastGpsUnsupported: "此瀏覽器不支援 GPS 定位功能，請改用地區選擇。",
+      toastGpsOk: "已成功透過 GPS 定位並估算距離與車程",
+      toastGpsFail: "無法取得定位，請改選「我喺邊區？」下拉選單。",
+      toastGpsDenied: "定位權限未開啟，請改用地區快速選擇。",
+      toastCopied: (hosp, tel) => `已複製 ${hosp} 電話：${tel}`,
+      toastTel: (tel) => `電話：${tel}`,
+      supportTop: "支持",
+      supportPill: "☕ 零廣告 · 免費維護",
+      supportTitle: "覺得呢個雷達幫到你？歡迎隨心請我飲杯咖啡",
+      supportDesc: "本工具完全免費、零廣告亦無追蹤器。如深夜急症輪候時幫到你慳時間，歡迎自願打賞支持伺服器與持續更新。",
+      supportCta: "自願支持（PayMe / FPS / 咖啡）",
+      supportModalTitle: "☕ 自願支持零廣告運作",
+      supportModalSub: (dev) => `由 ${dev} 個人維護 · 所有功能永久免費開放`,
+      supportModalNote: "純屬自願打賞，唔涉及任何醫療服務或收費解鎖功能。無論有無打賞，所有功能永遠免費無廣告。",
+      supportSetupHint: "🛠️ 尚未填入個人收款資料（預覽模式）：只需編輯 static/support-config.js 填入你嘅 PayMe、FPS 或 Buy Me a Coffee 連結／QR Code 圖片路徑，就會自動顯示正式收款方式！",
+      supportPaymeTitle: "PayMe（香港用戶最方便）",
+      supportPaymeDesc: "透過 PayMe PayLink 或掃描 QR Code 隨心打賞",
+      supportPaymeBtn: "打開 PayMe",
+      supportPaymeCopy: "複製 PayLink",
+      supportPaymePlaceholder: "待於 support-config.js 填入 paymeUrl 或 paymeQrImage",
+      toastCopiedPayme: "已複製 PayMe PayLink",
+      supportFpsTitle: "轉數快 FPS（零手續費）",
+      supportFpsDesc: "香港銀行 App 轉數快直接過數，免平台抽成",
+      supportFpsIdLabel: "FPS 識別碼 / 帳號",
+      supportFpsNameLabel: "收款人核對",
+      supportFpsCopy: "複製 FPS 號碼",
+      supportFpsPlaceholder: "待於 support-config.js 填入 fpsId 或 fpsQrImage",
+      supportCoffeeTitle: "Buy Me a Coffee / Ko-fi",
+      supportCoffeeDesc: "支援信用卡、Apple Pay 及 Google Pay（海外亦適用）",
+      supportBmacBtn: "☕ Buy Me a Coffee",
+      supportKofiBtn: "☕ Ko-fi",
+      supportCoffeePlaceholder: "待於 support-config.js 填入 buyMeACoffeeUrl 或 kofiUrl",
+      toastCopiedFps: (val) => `已複製轉數快 FPS：${val}`,
+      footerHtml: `
+        <div class="disclaimer-grid">
+          <div class="disclaimer-block">
+            <h3>🏥 急症室分流制度及輪候時間說明</h3>
+            <ul>
+              <li><strong>第 I 類（危殆）及第 II 類（危急）：</strong>優先獲得即時或 15 分鐘內診治。如系統顯示「正搶救／不適用」，代表該院急症室正處理多名搶救個案。</li>
+              <li><strong>第 III 類（緊急）：</strong>顯示預計分鐘（中位數 P50 及大部份病人 P95 可就診時間）。</li>
+              <li><strong>第 IV 類（次緊急）及第 V 類（非緊急）：</strong>以小時顯示（向上捨入至最接近 0.5 小時）。左方數字為<strong>一半輪候病人（中位數）</strong>預計就診時間，右方為<strong>大部份（95%）</strong>輪候病人預計時間。</li>
+            </ul>
+          </div>
+          <div class="disclaimer-block">
+            <h3>⚠️ 官方免責聲明及求診須知</h3>
+            <p>以上急症室輪候時間統計數字由<strong>香港醫院管理局（HA）</strong>根據現有最新資訊及過去數小時數據估算，<strong>僅供參考</strong>，並非實際保證輪候時間。</p>
+            <p>急症室會<strong>優先診治被分流為危殆及危急的病人</strong>，次緊急及非緊急類病人可能需要較長時間等候，敬請體諒。病況輕微的市民亦可考慮使用其他醫療服務（<a href="https://apps.pcdirectory.gov.hk/public/tc" target="_blank" rel="noopener noreferrer">基層醫療指南</a> 或 <a href="https://www.hkdoctors.org" target="_blank" rel="noopener noreferrer">香港醫生網</a>）。如遇緊急情況，請立即致電 <strong>999</strong>。</p>
+            <p class="data-credit">數據來源：<a href="https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json" target="_blank" rel="noopener noreferrer">香港醫院管理局 Open Data API (aedwtdata2)</a> · 地圖底圖：香港地政總署 · 零廣告</p>
+          </div>
+        </div>
+      `,
+    },
+    en: {
+      htmlLang: "en",
+      pageTitle: "HK A&E Waiting Time Radar · Live Hong Kong Public Hospital Queue",
+      brandTitle: "HK A&E Waiting Time Radar",
+      brandSub: "Hospital Authority Official Open Data · Live & Ad-Free",
+      refreshTitle: "Auto-refreshes from Hospital Authority Open Data every 5 minutes",
+      refreshLabel: "Auto-refresh",
+      refreshBtn: "Refresh",
+      langSwitch: "繁中",
+      darkLabel: "Dark",
+      lightLabel: "Light",
+      sourceLive: "Official Live Data",
+      sourceStale: "Cached Fallback",
+      officialTimePrefix: "HA Last Updated: ",
+      syncedAt: (t) => `(Synced ${t})`,
+      staleFallback: "Showing cached data while HA API is temporarily unreachable.",
+      kpiFastest: "Shortest Wait (T4/T5 Median)",
+      kpiSlowest: "Longest Wait (T4/T5 Median)",
+      kpiDist: "18 A&E Live Status Distribution",
+      kpiResus: "Active Resuscitation / T1–T2 Alerts",
+      resusCount: (n) => `${n} Active`,
+      resusSub: (t1, t2) => `Critical: ${t1} · Emergency: ${t2} (may slow non-urgent queue)`,
+      colorGreen: "Green",
+      colorYellow: "Yellow",
+      colorOrange: "Orange",
+      colorRed: "Red",
+      locationTitle: "📍 Where am I?",
+      locationDesc: "Choose your district or use GPS to compare the Nearest Hospital vs. Fastest Overall (Travel + Wait).",
+      selectDistrictPlaceholder: "— Select your HK district —",
+      regionGroupHk: "Hong Kong Island",
+      regionGroupKln: "Kowloon",
+      regionGroupNt: "New Territories & Islands",
+      gpsBtn: "📡 Use GPS",
+      gpsLocating: "📡 Locating...",
+      clearLoc: "Clear",
+      quickLabel: "Quick pick:",
+      recPlaceholderHtml:
+        "👆 Pick a district above or tap <strong>Use GPS</strong> to compare the <strong>Nearest Hospital</strong> vs. <strong>Fastest Overall</strong>!",
+      locStatusGps: (lat, lng) =>
+        `<span>📡 Using <strong>GPS Location</strong> (${lat}, ${lng}) to estimate distance & travel time</span>`,
+      locStatusDistrict: (name) => `<span>📍 Selected District: <strong>${name}</strong></span>`,
+      badgeNearest: "📍 Nearest Hospital",
+      badgeFastest: "⚡ Fastest Overall",
+      sameHospitalNearest: "Also the fastest overall choice right now",
+      distOnlyApprox: (km) => `Only ~${km} km straight-line away`,
+      sameHospitalFastest: "Your nearest hospital is already the fastest overall ✓",
+      fasterBy: (dur) => `Estimated ~${dur} faster than going to the nearest hospital!`,
+      similarToNearest: "Similar total time to nearest hospital",
+      metricDist: "Distance",
+      metricTravel: "Est. Travel",
+      metricWait: "A&E Wait",
+      metricTotal: "Est. Total",
+      approxKm: (km) => `~${km} km`,
+      approxDur: (dur) => `~${dur}`,
+      splitTravelLegend: (mins) => `🟦 Travel ~${mins} min`,
+      splitWaitLegend: (wait) => `⏱️ A&E Wait ${wait}`,
+      navBtnShort: "🗺️ Google Maps",
+      travelDisclaimerHtml:
+        "💡 Travel time is estimated from straight-line distance with HK road & cross-harbour tunnel buffers (live traffic excluded). For life-threatening emergencies, call <strong>999</strong> or go to the nearest A&E immediately.",
+      tabAll: "All",
+      tabHk: "HK Island",
+      tabKln: "Kowloon",
+      tabNt: "NT & Islands",
+      searchPlaceholder: "Search hospital, district, or cluster...",
+      sortWait: "Sort: Shortest Wait",
+      sortTotalEnabled: "Sort: Fastest Total (Travel + Wait)",
+      sortTotalDisabled: "Sort: Fastest Total (Select location first)",
+      sortDistEnabled: "Sort: Nearest Distance",
+      sortDistDisabled: "Sort: Nearest Distance (Select location first)",
+      statusFilterLabel: "Status Legend / Filter:",
+      legendAll: "Show All",
+      legendGreen: "Green · Fast (≤ 1 hr)",
+      legendYellow: "Yellow · Moderate (1.5–2 hrs)",
+      legendOrange: "Orange · Busy (2.5–3 hrs)",
+      legendRed: "Red · Crowded (> 3 hrs)",
+      mapTitle: "🗺️ Hong Kong Live A&E Radar Map",
+      mapDesc: "Interactive map synced with filters & live waiting times. Click any pin for details, routes, or navigation.",
+      mapFitAll: "All HK",
+      mapFitNear: "Focus Nearby",
+      mapCollapse: "Hide Map",
+      mapExpand: "Show Map",
+      mapTileWarning: "Basemap tiles could not be loaded right now. Hospital pins and waiting times remain interactive.",
+      errorTitle: "⚠️ Unable to load live Hospital Authority data",
+      errorMsg: (err) => `Failed to fetch HA Open Data API (${err}). Please check your connection and retry.`,
+      retryBtn: "Retry",
+      resultsCount: (shown, total) => `Showing ${shown} of ${total} Public Hospital A&E Departments`,
+      resultsHint: "Color indicators & default sorting use Triage IV & V (Semi-urgent & Non-urgent) median wait times",
+      emptyText: "No A&E departments match your current filter. Try clearing your search or region filter.",
+      resetFilters: "Reset All Filters",
+      alertT1Multi: "🚨 Managing Multiple Critical Resuscitation Cases",
+      alertT1: "🔴 Managing Triage I (Critical) Case",
+      alertT2Multi: "🚨 Managing Multiple Emergency Resuscitation Cases",
+      alertT2: "🟠 Managing Triage II (Emergency) Case",
+      waitT45Label: "Semi-urgent & Non-urgent (Triage IV & V)",
+      waitMedianSub: "Median (50% seen)",
+      waitP95Label: "Majority (95% seen)",
+      waitP95Val: (v) => `≤ ${v}`,
+      triageT1: "T1 Critical",
+      triageT2: "T2 Emergency",
+      triageT3: "T3 Urgent",
+      triageT3Most: (v) => `95%: ${v}`,
+      cardDistLabel: "Distance",
+      cardTravelLabel: "Est. Travel",
+      cardFerryLabel: "Incl. Ferry",
+      cardTotalLabel: "Travel + Wait",
+      copyBtn: "Copy",
+      copyTitle: "Copy phone number",
+      focusMapBtn: "📍 On Map",
+      toastGpsUnsupported: "Geolocation is not supported in this browser. Please select a district instead.",
+      toastGpsOk: "GPS location updated. Distance and travel times recalculated.",
+      toastGpsFail: "Could not get GPS location. Please choose a district from the list.",
+      toastGpsDenied: "Location permission denied. Please use the district selector.",
+      toastCopied: (hosp, tel) => `Copied ${hosp} tel: ${tel}`,
+      toastTel: (tel) => `Tel: ${tel}`,
+      supportTop: "Tip",
+      supportPill: "☕ Ad-Free · Free Forever",
+      supportTitle: "Found this radar helpful? Buy the developer a coffee",
+      supportDesc: "100% free with zero ads or trackers. If this saved you hours during a late-night visit, voluntary tips help keep it maintained.",
+      supportCta: "Support (PayMe / FPS / Coffee)",
+      supportModalTitle: "☕ Support This Ad-Free Radar",
+      supportModalSub: (dev) => `Independently maintained by ${dev} · Free forever`,
+      supportModalNote: "100% voluntary tip. No paid tiers, no locked features, and no medical services sold — every feature stays free & ad-free.",
+      supportSetupHint: "🛠️ Setup preview mode: Edit static/support-config.js with your PayMe link/QR, FPS ID/QR, or Buy Me a Coffee URL to go live!",
+      supportPaymeTitle: "PayMe (HSBC Hong Kong)",
+      supportPaymeDesc: "Send a quick voluntary tip via PayLink or QR code",
+      supportPaymeBtn: "Open PayMe",
+      supportPaymeCopy: "Copy PayLink",
+      supportPaymePlaceholder: "Set paymeUrl or paymeQrImage in support-config.js",
+      toastCopiedPayme: "Copied PayMe PayLink",
+      supportFpsTitle: "FPS (Faster Payment System)",
+      supportFpsDesc: "Direct HK bank transfer with zero platform fees",
+      supportFpsIdLabel: "FPS ID / Account",
+      supportFpsNameLabel: "Recipient Name",
+      supportFpsCopy: "Copy FPS ID",
+      supportFpsPlaceholder: "Set fpsId or fpsQrImage in support-config.js",
+      supportCoffeeTitle: "Buy Me a Coffee / Ko-fi",
+      supportCoffeeDesc: "Supports Card, Apple Pay & Google Pay worldwide",
+      supportBmacBtn: "☕ Buy Me a Coffee",
+      supportKofiBtn: "☕ Ko-fi",
+      supportCoffeePlaceholder: "Set buyMeACoffeeUrl or kofiUrl in support-config.js",
+      toastCopiedFps: (val) => `Copied FPS ID: ${val}`,
+      footerHtml: `
+        <div class="disclaimer-grid">
+          <div class="disclaimer-block">
+            <h3>🏥 A&amp;E Triage System &amp; Waiting Time Guide</h3>
+            <ul>
+              <li><strong>Category I (Critical) &amp; Category II (Emergency):</strong> Prioritized for immediate consultation or within 15 minutes. Active resuscitation badges indicate ongoing life-saving cases.</li>
+              <li><strong>Category III (Urgent):</strong> Estimated waiting time in minutes (median 50% and majority 95% of waiting patients).</li>
+              <li><strong>Category IV (Semi-urgent) &amp; Category V (Non-urgent):</strong> Estimated in hours (rounded up to the nearest 0.5 hr), showing both <strong>median (50%)</strong> and <strong>majority (95%)</strong> wait times.</li>
+            </ul>
+          </div>
+          <div class="disclaimer-block">
+            <h3>⚠️ Official Disclaimer &amp; Medical Advisory</h3>
+            <p>A&amp;E waiting times are provided by the <strong>Hong Kong Hospital Authority (HA)</strong> based on recent hours and latest information. Figures are for <strong>reference only</strong> and are not guaranteed waiting times.</p>
+            <p>A&amp;E departments <strong>prioritize critical and emergency patients</strong>. Patients with mild conditions may consider primary care clinics (<a href="https://apps.pcdirectory.gov.hk/public/en" target="_blank" rel="noopener noreferrer">Primary Care Directory</a> or <a href="https://www.hkdoctors.org" target="_blank" rel="noopener noreferrer">HK Doctors</a>). For emergencies, call <strong>999</strong> immediately.</p>
+            <p class="data-credit">Data Source: <a href="https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json" target="_blank" rel="noopener noreferrer">Hospital Authority Open Data API (aedwtdata2)</a> · Basemap: Lands Department, HKSAR · Ad-Free</p>
+          </div>
+        </div>
+      `,
+    },
+  };
+
+  const state = {
+    hospitals: [],
+    updateTime: "",
+    updateTimeEn: "",
+    fetchedAtHkt: "",
+    stale: false,
+    warning: "",
+    loading: true,
+    error: "",
+    lang: loadSavedLang(),
+    region: localStorage.getItem(STORAGE_KEYS.REGION) || "all",
+    status: "all",
+    search: "",
+    sortBy: "wait",
+    userLocation: loadSavedLocation(),
+    nearestCode: null,
+    fastestCode: null,
+    mapCollapsed: false,
+    hasAutoFittedInitial: false,
+    countdown: AUTO_REFRESH_SECONDS,
+    theme: loadSavedTheme(),
+  };
+
+  const el = {
+    brandTitle: document.getElementById("brandTitle"),
+    brandSub: document.getElementById("brandSub"),
+    refreshPill: document.getElementById("refreshPill"),
+    refreshLabel: document.getElementById("refreshLabel"),
+    refreshBtnLabel: document.getElementById("refreshBtnLabel"),
+    liveDot: document.getElementById("liveDot"),
+    countdownText: document.getElementById("countdownText"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    supportTopBtn: document.getElementById("supportTopBtn"),
+    supportTopLabel: document.getElementById("supportTopLabel"),
+    langToggle: document.getElementById("langToggle"),
+    langLabel: document.getElementById("langLabel"),
+    themeToggle: document.getElementById("themeToggle"),
+    themeIcon: document.getElementById("themeIcon"),
+    themeLabel: document.getElementById("themeLabel"),
+    sourceBadge: document.getElementById("sourceBadge"),
+    officialTimePrefix: document.getElementById("officialTimePrefix"),
+    officialUpdateTime: document.getElementById("officialUpdateTime"),
+    localFetchTime: document.getElementById("localFetchTime"),
+    staleBanner: document.getElementById("staleBanner"),
+
+    kpiFastestLabel: document.getElementById("kpiFastestLabel"),
+    kpiSlowestLabel: document.getElementById("kpiSlowestLabel"),
+    kpiDistLabel: document.getElementById("kpiDistLabel"),
+    kpiResusLabel: document.getElementById("kpiResusLabel"),
+    kpiFastestWait: document.getElementById("kpiFastestWait"),
+    kpiFastestHosp: document.getElementById("kpiFastestHosp"),
+    kpiSlowestWait: document.getElementById("kpiSlowestWait"),
+    kpiSlowestHosp: document.getElementById("kpiSlowestHosp"),
+    distCounts: document.getElementById("distCounts"),
+    distBar: document.getElementById("distBar"),
+    kpiResusCount: document.getElementById("kpiResusCount"),
+    kpiResusSub: document.getElementById("kpiResusSub"),
+
+    locationTitle: document.getElementById("locationTitle"),
+    locationDesc: document.getElementById("locationDesc"),
+    districtSelect: document.getElementById("districtSelect"),
+    quickDistricts: document.getElementById("quickDistricts"),
+    gpsBtn: document.getElementById("gpsBtn"),
+    clearLocBtn: document.getElementById("clearLocBtn"),
+    locationStatus: document.getElementById("locationStatus"),
+    recPlaceholder: document.getElementById("recPlaceholder"),
+    recPlaceholderText: document.getElementById("recPlaceholderText"),
+    comparisonGrid: document.getElementById("comparisonGrid"),
+    recNearestCard: document.getElementById("recNearestCard"),
+    recFastestCard: document.getElementById("recFastestCard"),
+    travelDisclaimer: document.getElementById("travelDisclaimer"),
+
+    regionTabs: document.querySelectorAll(".tab-btn"),
+    tabAllLabel: document.getElementById("tabAllLabel"),
+    tabHkLabel: document.getElementById("tabHkLabel"),
+    tabKlnLabel: document.getElementById("tabKlnLabel"),
+    tabNtLabel: document.getElementById("tabNtLabel"),
+    statusPills: document.querySelectorAll(".legend-pill"),
+    statusFilterLabel: document.getElementById("statusFilterLabel"),
+    legendAll: document.getElementById("legendAll"),
+    legendGreen: document.getElementById("legendGreen"),
+    legendYellow: document.getElementById("legendYellow"),
+    legendOrange: document.getElementById("legendOrange"),
+    legendRed: document.getElementById("legendRed"),
+    searchInput: document.getElementById("searchInput"),
+    sortSelect: document.getElementById("sortSelect"),
+    sortOptionWait: document.getElementById("sortOptionWait"),
+    sortOptionTotal: document.getElementById("sortOptionTotal"),
+    sortOptionDistance: document.getElementById("sortOptionDistance"),
+
+    countAll: document.getElementById("countAll"),
+    countHk: document.getElementById("countHk"),
+    countKln: document.getElementById("countKln"),
+    countNt: document.getElementById("countNt"),
+
+    mapSection: document.getElementById("mapSection"),
+    mapTitle: document.getElementById("mapTitle"),
+    mapDesc: document.getElementById("mapDesc"),
+    mapBody: document.getElementById("mapBody"),
+    mapWarning: document.getElementById("mapWarning"),
+    mapFitAllBtn: document.getElementById("mapFitAllBtn"),
+    mapFitNearBtn: document.getElementById("mapFitNearBtn"),
+    mapToggleBtn: document.getElementById("mapToggleBtn"),
+
+    errorBox: document.getElementById("errorBox"),
+    errorTitle: document.getElementById("errorTitle"),
+    errorMessage: document.getElementById("errorMessage"),
+    retryBtn: document.getElementById("retryBtn"),
+    resultsCountText: document.getElementById("resultsCountText"),
+    resultsHint: document.getElementById("resultsHint"),
+    hospitalGrid: document.getElementById("hospitalGrid"),
+    emptyState: document.getElementById("emptyState"),
+    emptyText: document.getElementById("emptyText"),
+    resetFiltersBtn: document.getElementById("resetFiltersBtn"),
+    supportSection: document.getElementById("supportSection"),
+    supportPill: document.getElementById("supportPill"),
+    supportTitle: document.getElementById("supportTitle"),
+    supportDesc: document.getElementById("supportDesc"),
+    openSupportBtn: document.getElementById("openSupportBtn"),
+    openSupportLabel: document.getElementById("openSupportLabel"),
+    supportModal: document.getElementById("supportModal"),
+    supportModalTitle: document.getElementById("supportModalTitle"),
+    supportModalSub: document.getElementById("supportModalSub"),
+    supportModalBody: document.getElementById("supportModalBody"),
+    supportModalNote: document.getElementById("supportModalNote"),
+    closeSupportModal: document.getElementById("closeSupportModal"),
+    disclaimerFooter: document.getElementById("disclaimerFooter"),
+    toast: document.getElementById("toast"),
+  };
+
+  let timerHandle = null;
+  let toastTimeout = null;
+
+  function t() {
+    return I18N[state.lang] || I18N.zh;
+  }
+
+  function loadSavedLang() {
+    const saved = localStorage.getItem(STORAGE_KEYS.LANG);
+    if (saved === "en" || saved === "zh") return saved;
+    return "zh";
+  }
+
+  function loadSavedTheme() {
+    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (saved === "dark" || saved === "light") return saved;
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+    return "light";
+  }
+
+  function loadSavedLocation() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.LOCATION);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.lat === "number" && typeof parsed.lng === "number") {
+        if (parsed.type === "district" && parsed.id && DISTRICT_BY_ID[parsed.id]) {
+          const d = DISTRICT_BY_ID[parsed.id];
+          parsed.name = d.name;
+          parsed.nameEn = d.nameEn;
+        }
+        return parsed;
+      }
+    } catch (_e) {
+      // ignore corrupted storage
+    }
+    return null;
+  }
+
+  function saveLocation(loc) {
+    if (!loc) {
+      localStorage.removeItem(STORAGE_KEYS.LOCATION);
+    } else {
+      localStorage.setItem(STORAGE_KEYS.LOCATION, JSON.stringify(loc));
+    }
+  }
+
+  function escapeHtml(str) {
+    if (str == null) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme;
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    const themeMeta = document.getElementById("themeColorMeta");
+    if (themeMeta) {
+      themeMeta.setAttribute("content", theme === "dark" ? "#111827" : "#ffffff");
+    }
+    const dict = t();
+    if (theme === "dark") {
+      el.themeIcon.textContent = "☀️";
+      el.themeLabel.textContent = dict.lightLabel;
+    } else {
+      el.themeIcon.textContent = "🌙";
+      el.themeLabel.textContent = dict.darkLabel;
+    }
+  }
+
+  function buildDistrictDropdown() {
+    const dict = t();
+    const isEn = state.lang === "en";
+    const groups = [
+      { key: "hk", label: dict.regionGroupHk },
+      { key: "kln", label: dict.regionGroupKln },
+      { key: "nt", label: dict.regionGroupNt },
+    ];
+
+    const optionsHtml = [
+      `<option value="">${escapeHtml(dict.selectDistrictPlaceholder)}</option>`,
+      ...groups.map((g) => {
+        const items = DISTRICTS.filter((d) => d.region === g.key)
+          .map(
+            (d) =>
+              `<option value="${escapeHtml(d.id)}">${escapeHtml(isEn ? d.nameEn : d.name)}</option>`
+          )
+          .join("");
+        return `<optgroup label="${escapeHtml(g.label)}">${items}</optgroup>`;
+      }),
+    ].join("");
+
+    el.districtSelect.innerHTML = optionsHtml;
+    el.districtSelect.value =
+      state.userLocation && state.userLocation.type === "district" ? state.userLocation.id : "";
+  }
+
+  function buildQuickDistrictChips() {
+    const dict = t();
+    const isEn = state.lang === "en";
+    const chipsHtml = QUICK_DISTRICT_IDS.map((id) => {
+      const d = DISTRICT_BY_ID[id];
+      if (!d) return "";
+      const active =
+        state.userLocation && state.userLocation.type === "district" && state.userLocation.id === id;
+      return `<button type="button" class="chip-btn ${active ? "active" : ""}" data-district="${escapeHtml(
+        id
+      )}">${escapeHtml(isEn ? d.shortNameEn : d.shortName)}</button>`;
+    }).join("");
+
+    el.quickDistricts.innerHTML = `<span class="quick-label">${escapeHtml(
+      dict.quickLabel
+    )}</span>${chipsHtml}`;
+  }
+
+  function applyStaticLanguage() {
+    const dict = t();
+    document.documentElement.lang = dict.htmlLang;
+    document.title = dict.pageTitle;
+
+    el.brandTitle.textContent = dict.brandTitle;
+    el.brandSub.textContent = dict.brandSub;
+    el.refreshPill.title = dict.refreshTitle;
+    el.refreshLabel.textContent = dict.refreshLabel;
+    el.refreshBtnLabel.textContent = dict.refreshBtn;
+    el.langLabel.textContent = dict.langSwitch;
+    el.themeLabel.textContent = state.theme === "dark" ? dict.lightLabel : dict.darkLabel;
+
+    el.officialTimePrefix.textContent = dict.officialTimePrefix;
+    el.kpiFastestLabel.textContent = dict.kpiFastest;
+    el.kpiSlowestLabel.textContent = dict.kpiSlowest;
+    el.kpiDistLabel.textContent = dict.kpiDist;
+    el.kpiResusLabel.textContent = dict.kpiResus;
+
+    el.locationTitle.textContent = dict.locationTitle;
+    el.locationDesc.textContent = dict.locationDesc;
+    el.gpsBtn.innerHTML = `<span>${escapeHtml(dict.gpsBtn)}</span>`;
+    el.clearLocBtn.textContent = dict.clearLoc;
+    el.recPlaceholderText.innerHTML = dict.recPlaceholderHtml;
+    el.travelDisclaimer.innerHTML = dict.travelDisclaimerHtml;
+
+    buildDistrictDropdown();
+    buildQuickDistrictChips();
+
+    el.tabAllLabel.textContent = dict.tabAll;
+    el.tabHkLabel.textContent = dict.tabHk;
+    el.tabKlnLabel.textContent = dict.tabKln;
+    el.tabNtLabel.textContent = dict.tabNt;
+    el.searchInput.placeholder = dict.searchPlaceholder;
+    el.sortOptionWait.textContent = dict.sortWait;
+
+    el.statusFilterLabel.textContent = dict.statusFilterLabel;
+    el.legendAll.textContent = dict.legendAll;
+    el.legendGreen.innerHTML = `<span class="dot"></span>${escapeHtml(dict.legendGreen)}`;
+    el.legendYellow.innerHTML = `<span class="dot"></span>${escapeHtml(dict.legendYellow)}`;
+    el.legendOrange.innerHTML = `<span class="dot"></span>${escapeHtml(dict.legendOrange)}`;
+    el.legendRed.innerHTML = `<span class="dot"></span>${escapeHtml(dict.legendRed)}`;
+
+    el.mapTitle.textContent = dict.mapTitle;
+    el.mapDesc.textContent = dict.mapDesc;
+    el.mapFitAllBtn.textContent = dict.mapFitAll;
+    el.mapFitNearBtn.textContent = dict.mapFitNear;
+    el.mapToggleBtn.textContent = state.mapCollapsed ? dict.mapExpand : dict.mapCollapse;
+    if (!el.mapWarning.classList.contains("hidden")) {
+      el.mapWarning.textContent = dict.mapTileWarning;
+    }
+
+    el.errorTitle.textContent = dict.errorTitle;
+    el.retryBtn.textContent = dict.retryBtn;
+    el.resultsHint.textContent = dict.resultsHint;
+    el.emptyText.textContent = dict.emptyText;
+    el.resetFiltersBtn.textContent = dict.resetFilters;
+    el.disclaimerFooter.innerHTML = dict.footerHtml;
+    renderSupportUI();
+  }
+
+  function safeExternalUrl(url) {
+    if (!url || typeof url !== "string") return "";
+    const trimmed = url.trim();
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return "";
+  }
+
+  function renderSupportUI() {
+    const cfg = window.HKRadarSupportConfig || { enabled: false };
+    const dict = t();
+    const isEn = state.lang === "en";
+
+    if (!cfg.enabled) {
+      el.supportTopBtn.classList.add("hidden");
+      el.supportSection.classList.add("hidden");
+      return;
+    }
+
+    el.supportTopBtn.classList.remove("hidden");
+    el.supportSection.classList.remove("hidden");
+
+    el.supportTopLabel.textContent = dict.supportTop;
+    el.supportPill.textContent = dict.supportPill;
+    el.supportTitle.textContent = dict.supportTitle;
+    el.supportDesc.textContent = dict.supportDesc;
+    el.openSupportLabel.textContent = dict.supportCta;
+
+    const devName = isEn
+      ? cfg.developerNameEn || "HK Indie Developer"
+      : cfg.developerNameZh || "香港獨立開發者";
+    el.supportModalTitle.textContent = dict.supportModalTitle;
+    el.supportModalSub.textContent = dict.supportModalSub(devName);
+    el.supportModalNote.textContent = dict.supportModalNote;
+
+    const paymeUrl = safeExternalUrl(cfg.paymeUrl);
+    const paymeQr = (cfg.paymeQrImage || "").trim();
+    const fpsId = (cfg.fpsId || "").trim();
+    const fpsName = (cfg.fpsAccountName || "").trim();
+    const fpsQr = (cfg.fpsQrImage || "").trim();
+    const bmacUrl = safeExternalUrl(cfg.buyMeACoffeeUrl);
+    const kofiUrl = safeExternalUrl(cfg.kofiUrl);
+
+    const hasPayme = Boolean(paymeUrl || paymeQr);
+    const hasFps = Boolean(fpsId || fpsQr);
+    const hasCoffee = Boolean(bmacUrl || kofiUrl);
+    const isPreviewMode = !hasPayme && !hasFps && !hasCoffee;
+
+    const activeMethodLabels = [];
+    if (hasPayme) activeMethodLabels.push("PayMe");
+    if (hasFps) activeMethodLabels.push("FPS");
+    if (hasCoffee) activeMethodLabels.push(isEn ? "Coffee" : "咖啡");
+    el.openSupportLabel.textContent =
+      activeMethodLabels.length > 0
+        ? isEn
+          ? `Support via ${activeMethodLabels.join(" / ")}`
+          : `自願用 ${activeMethodLabels.join(" / ")} 支持`
+        : dict.supportCta;
+
+    const cards = [];
+
+    if (hasPayme || isPreviewMode) {
+      cards.push(`
+        <div class="tip-option ${!hasPayme ? "is-preview" : ""}">
+          <div class="tip-option-head">
+            <span class="tip-icon tip-payme">P</span>
+            <div>
+              <h4>${escapeHtml(dict.supportPaymeTitle)}</h4>
+              <p>${escapeHtml(dict.supportPaymeDesc)}</p>
+            </div>
+          </div>
+          ${
+            paymeQr
+              ? `<div class="tip-qr-wrap"><img src="${escapeHtml(paymeQr)}" alt="PayMe QR Code" class="tip-qr-img" /></div>`
+              : ""
+          }
+          ${
+            paymeUrl
+              ? `<div class="fps-info-box">
+                  <div>
+                    <small>PayMe PayLink</small>
+                    <strong>${escapeHtml(paymeUrl.replace(/^https?:\/\//i, ""))}</strong>
+                  </div>
+                  <div class="tip-links-row">
+                    <a href="${escapeHtml(paymeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">${escapeHtml(dict.supportPaymeBtn)} ↗</a>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy-payme="${escapeHtml(paymeUrl)}">${escapeHtml(dict.supportPaymeCopy)}</button>
+                  </div>
+                </div>`
+              : !paymeQr
+              ? `<div class="tip-placeholder">${escapeHtml(dict.supportPaymePlaceholder)}</div>`
+              : ""
+          }
+        </div>
+      `);
+    }
+
+    if (hasFps || isPreviewMode) {
+      cards.push(`
+        <div class="tip-option ${!hasFps ? "is-preview" : ""}">
+          <div class="tip-option-head">
+            <span class="tip-icon tip-fps">FPS</span>
+            <div>
+              <h4>${escapeHtml(dict.supportFpsTitle)}</h4>
+              <p>${escapeHtml(dict.supportFpsDesc)}</p>
+            </div>
+          </div>
+          ${
+            fpsQr
+              ? `<div class="tip-qr-wrap"><img src="${escapeHtml(fpsQr)}" alt="FPS QR Code" class="tip-qr-img" /></div>`
+              : ""
+          }
+          ${
+            fpsId
+              ? `<div class="fps-info-box">
+                  <div>
+                    <small>${escapeHtml(dict.supportFpsIdLabel)}</small>
+                    <strong>${escapeHtml(fpsId)}</strong>
+                    ${
+                      fpsName
+                        ? `<small class="fps-name">${escapeHtml(dict.supportFpsNameLabel)}: ${escapeHtml(fpsName)}</small>`
+                        : ""
+                    }
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" data-copy-fps="${escapeHtml(fpsId)}">${escapeHtml(dict.supportFpsCopy)}</button>
+                </div>`
+              : !fpsQr
+              ? `<div class="tip-placeholder">${escapeHtml(dict.supportFpsPlaceholder)}</div>`
+              : ""
+          }
+        </div>
+      `);
+    }
+
+    if (hasCoffee || isPreviewMode) {
+      cards.push(`
+        <div class="tip-option ${!hasCoffee ? "is-preview" : ""}">
+          <div class="tip-option-head">
+            <span class="tip-icon tip-coffee">☕</span>
+            <div>
+              <h4>${escapeHtml(dict.supportCoffeeTitle)}</h4>
+              <p>${escapeHtml(dict.supportCoffeeDesc)}</p>
+            </div>
+          </div>
+          ${
+            hasCoffee
+              ? `<div class="tip-links-row">
+                  ${
+                    bmacUrl
+                      ? `<a href="${escapeHtml(bmacUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-support-cta btn-sm">${escapeHtml(dict.supportBmacBtn)} ↗</a>`
+                      : ""
+                  }
+                  ${
+                    kofiUrl
+                      ? `<a href="${escapeHtml(kofiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${escapeHtml(dict.supportKofiBtn)} ↗</a>`
+                      : ""
+                  }
+                </div>`
+              : `<div class="tip-placeholder">${escapeHtml(dict.supportCoffeePlaceholder)}</div>`
+          }
+        </div>
+      `);
+    }
+
+    el.supportModalBody.innerHTML = `
+      ${isPreviewMode ? `<div class="tip-setup-hint">${escapeHtml(dict.supportSetupHint)}</div>` : ""}
+      <div class="tip-options-grid">${cards.join("")}</div>
+    `;
+  }
+
+  function openSupportModal() {
+    el.supportModal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    el.closeSupportModal.focus();
+  }
+
+  function closeSupportModal() {
+    el.supportModal.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
+  function setLanguage(lang) {
+    state.lang = lang === "en" ? "en" : "zh";
+    localStorage.setItem(STORAGE_KEYS.LANG, state.lang);
+    applyStaticLanguage();
+    if (state.hospitals.length > 0) {
+      renderAll();
+    } else if (state.error) {
+      renderError();
+    }
+  }
+
+  function showToast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.remove("hidden");
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      el.toast.classList.add("hidden");
+    }, 2400);
+  }
+
+  function formatCountdown(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
+  function startCountdown() {
+    clearInterval(timerHandle);
+    state.countdown = AUTO_REFRESH_SECONDS;
+    el.countdownText.textContent = formatCountdown(state.countdown);
+
+    timerHandle = setInterval(() => {
+      state.countdown -= 1;
+      if (state.countdown <= 0) {
+        state.countdown = AUTO_REFRESH_SECONDS;
+        fetchWaitTimes(true);
+      }
+      el.countdownText.textContent = formatCountdown(state.countdown);
+    }, 1000);
+  }
+
+  function formatHktNow() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Hong_Kong",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date());
+      const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+      return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}:${map.second}`;
+    } catch (_e) {
+      const now = new Date();
+      return now.toTimeString().slice(0, 8);
+    }
+  }
+
+  async function fetchFromHospitalAuthorityDirect() {
+    const bust = `?_=${Date.now()}`;
+    const [resTc, resEn] = await Promise.all([
+      fetch(HA_AED_TC_URL + bust, { cache: "no-store" }),
+      fetch(HA_AED_EN_URL + bust, { cache: "no-store" }).catch(() => null),
+    ]);
+
+    if (!resTc.ok) {
+      throw new Error(`HA TC API HTTP ${resTc.status}`);
+    }
+
+    const dataTc = await resTc.json();
+    let dataEn = { waitTime: [], updateTime: "" };
+    if (resEn && resEn.ok) {
+      try {
+        dataEn = await resEn.json();
+      } catch (_e) {
+        // ignore secondary EN parse failure
+      }
+    }
+
+    const enByIdx = Array.isArray(dataEn.waitTime) ? dataEn.waitTime : [];
+    const enByName = Object.fromEntries(
+      enByIdx
+        .filter((row) => row && row.hospName)
+        .map((row) => [row.hospName.replace(/\./g, "").toLowerCase(), row])
+    );
+
+    const tcRows = Array.isArray(dataTc.waitTime) ? dataTc.waitTime : [];
+    const hospitals = tcRows.map((rowTc, idx) => {
+      const nameTc = (rowTc.hospName || "").trim();
+      let meta = META_BY_TC[nameTc] || null;
+
+      let rowEn = null;
+      if (meta) {
+        rowEn = enByName[meta.nameEn.replace(/\./g, "").toLowerCase()] || null;
+      }
+      if (!rowEn && idx < enByIdx.length) {
+        rowEn = enByIdx[idx];
+      }
+      if (!rowEn) {
+        rowEn = {};
+      }
+      if (!meta && rowEn.hospName) {
+        meta = META_BY_EN_NORM[rowEn.hospName.replace(/\./g, "").toLowerCase()] || null;
+      }
+
+      return {
+        code: meta ? meta.code : `H${String(idx + 1).padStart(2, "0")}`,
+        nameTc,
+        nameEn: meta ? meta.nameEn : rowEn.hospName || "",
+        region: meta ? meta.region : "nt",
+        regionTc: meta ? meta.regionTc : "新界及離島",
+        regionEn: meta ? meta.regionEn : "New Territories & Islands",
+        districtTc: meta ? meta.districtTc : "",
+        districtEn: meta ? meta.districtEn : "",
+        clusterTc: meta ? meta.clusterTc : "",
+        clusterEn: meta ? meta.clusterEn : "",
+        addressTc: meta ? meta.addressTc : "",
+        addressEn: meta ? meta.addressEn : "",
+        tel: meta ? meta.tel : "",
+        lat: meta ? meta.lat : null,
+        lng: meta ? meta.lng : null,
+        requiresFerry: meta ? meta.requiresFerry : false,
+        tags: meta ? meta.tags : [],
+        t1wt: rowTc.t1wt || "",
+        t1wtEn: rowEn.t1wt || "",
+        manageT1case: rowTc.manageT1case || "",
+        manageT1caseEn: rowEn.manageT1case || "",
+        t2wt: rowTc.t2wt || "",
+        t2wtEn: rowEn.t2wt || "",
+        manageT2case: rowTc.manageT2case || "",
+        manageT2caseEn: rowEn.manageT2case || "",
+        t3p50: rowTc.t3p50 || "",
+        t3p50En: rowEn.t3p50 || "",
+        t3p95: rowTc.t3p95 || "",
+        t3p95En: rowEn.t3p95 || "",
+        t45p50: rowTc.t45p50 || "",
+        t45p50En: rowEn.t45p50 || "",
+        t45p95: rowTc.t45p95 || "",
+        t45p95En: rowEn.t45p95 || "",
+        t45p50Minutes: parseDurationMinutes(rowTc.t45p50),
+        t45p95Minutes: parseDurationMinutes(rowTc.t45p95),
+        t3p50Minutes: parseDurationMinutes(rowTc.t3p50),
+        t3p95Minutes: parseDurationMinutes(rowTc.t3p95),
+      };
+    });
+
+    hospitals.sort((a, b) => {
+      const wa = a.t45p50Minutes ?? 99999;
+      const wb = b.t45p50Minutes ?? 99999;
+      if (wa !== wb) return wa - wb;
+      const p95a = a.t45p95Minutes ?? 99999;
+      const p95b = b.t45p95Minutes ?? 99999;
+      if (p95a !== p95b) return p95a - p95b;
+      const t3a = a.t3p50Minutes ?? 99999;
+      const t3b = b.t3p50Minutes ?? 99999;
+      if (t3a !== t3b) return t3a - t3b;
+      return a.nameTc.localeCompare(b.nameTc, "zh-HK");
+    });
+
+    return {
+      updateTime: dataTc.updateTime || "",
+      updateTimeEn: dataEn.updateTime || "",
+      fetchedAtHkt: formatHktNow(),
+      stale: false,
+      warning: "",
+      hospitals,
+    };
+  }
+
+  async function fetchWaitTimes(forceRefresh = false) {
+    state.loading = true;
+    state.error = "";
+    el.refreshBtn.classList.add("is-spinning");
+    el.refreshBtn.disabled = true;
+    el.errorBox.classList.add("hidden");
+
+    try {
+      const isLocalhost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+      let data = null;
+
+      if (isLocalhost) {
+        try {
+          const endpoint = forceRefresh ? "./api/aedwt?refresh=1" : "./api/aedwt";
+          const response = await fetch(endpoint, { cache: "no-store" });
+          if (response.ok) {
+            const parsed = await response.json();
+            if (!parsed.error) {
+              data = parsed;
+            }
+          }
+        } catch (_proxyErr) {
+          // Local proxy not present (e.g. plain static server) -> fall back to direct HA API
+        }
+      }
+
+      if (!data) {
+        data = await fetchFromHospitalAuthorityDirect();
+      }
+
+      state.hospitals = Array.isArray(data.hospitals) ? data.hospitals : [];
+      state.updateTime = data.updateTime || "";
+      state.updateTimeEn = data.updateTimeEn || "";
+      state.fetchedAtHkt = data.fetchedAtHkt || "";
+      state.stale = Boolean(data.stale);
+      state.warning = data.warning || "";
+
+      state.countdown = AUTO_REFRESH_SECONDS;
+      el.countdownText.textContent = formatCountdown(state.countdown);
+      renderAll();
+    } catch (err) {
+      state.error = err.message || "Network error";
+      renderError();
+    } finally {
+      state.loading = false;
+      el.refreshBtn.classList.remove("is-spinning");
+      el.refreshBtn.disabled = false;
+    }
+  }
+
+  function renderError() {
+    el.errorMessage.textContent = t().errorMsg(state.error);
+    el.errorBox.classList.remove("hidden");
+    el.liveDot.classList.add("is-error");
+    if (state.hospitals.length === 0) {
+      el.hospitalGrid.innerHTML = "";
+    }
+  }
+
+  function enrichHospitals() {
+    return state.hospitals.map((h) => {
+      const status = getWaitStatus(h.t45p50Minutes, state.lang);
+      const travel = state.userLocation ? estimateTravel(state.userLocation, h) : null;
+      const totalMinutes =
+        travel && h.t45p50Minutes != null ? travel.travelMinutes + h.t45p50Minutes : null;
+
+      return {
+        ...h,
+        status,
+        travel,
+        totalMinutes,
+      };
+    });
+  }
+
+  function hospPrimaryName(h) {
+    return state.lang === "en" ? h.nameEn || h.nameTc : h.nameTc;
+  }
+
+  function hospSecondaryName(h) {
+    return state.lang === "en" ? h.nameTc : h.nameEn;
+  }
+
+  function hospShortDisplay(h) {
+    if (state.lang === "en") {
+      return (h.nameEn || h.code)
+        .replace(" Hospital", "")
+        .replace(" Medical Centre", "")
+        .replace("Pamela Youde Nethersole Eastern", "PYNEH")
+        .replace("Alice Ho Miu Ling Nethersole", "AHNH");
+    }
+    return h.nameTc.replace("醫院", "");
+  }
+
+  function hospWaitText(h, fieldBase) {
+    if (state.lang === "en") {
+      return h[`${fieldBase}En`] || h[fieldBase] || "--";
+    }
+    return h[fieldBase] || h[`${fieldBase}En`] || "--";
+  }
+
+  function renderStatusHeader(enriched) {
+    const dict = t();
+    const isEn = state.lang === "en";
+
+    el.officialUpdateTime.textContent = isEn
+      ? state.updateTimeEn || state.updateTime || "--"
+      : state.updateTime || state.updateTimeEn || "--";
+    el.localFetchTime.textContent = state.fetchedAtHkt
+      ? dict.syncedAt(state.fetchedAtHkt.slice(11))
+      : "";
+
+    if (state.stale) {
+      el.liveDot.classList.add("is-stale");
+      el.liveDot.classList.remove("is-error");
+      el.sourceBadge.textContent = dict.sourceStale;
+      el.sourceBadge.classList.add("is-stale");
+      el.staleBanner.textContent = isEn ? dict.staleFallback : state.warning || dict.staleFallback;
+      el.staleBanner.classList.remove("hidden");
+    } else {
+      el.liveDot.classList.remove("is-stale", "is-error");
+      el.sourceBadge.textContent = dict.sourceLive;
+      el.sourceBadge.classList.remove("is-stale");
+      el.staleBanner.classList.add("hidden");
+    }
+
+    const valid = enriched.filter((h) => h.t45p50Minutes != null);
+    if (valid.length > 0) {
+      const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+      const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
+      const fastestList = valid.filter((h) => h.t45p50Minutes === minWait);
+      const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
+
+      el.kpiFastestWait.textContent = hospWaitText(fastestList[0], "t45p50");
+      el.kpiFastestHosp.textContent = fastestList.map(hospShortDisplay).join(" · ");
+
+      el.kpiSlowestWait.textContent = hospWaitText(slowestList[0], "t45p50");
+      el.kpiSlowestHosp.textContent = slowestList.map(hospShortDisplay).join(" · ");
+    }
+
+    const counts = { green: 0, yellow: 0, orange: 0, red: 0 };
+    enriched.forEach((h) => {
+      if (counts[h.status.key] !== undefined) counts[h.status.key] += 1;
+    });
+
+    el.distCounts.innerHTML = `
+      <span class="dist-chip green">${escapeHtml(dict.colorGreen)} <strong>${counts.green}</strong></span>
+      <span class="dist-chip yellow">${escapeHtml(dict.colorYellow)} <strong>${counts.yellow}</strong></span>
+      <span class="dist-chip orange">${escapeHtml(dict.colorOrange)} <strong>${counts.orange}</strong></span>
+      <span class="dist-chip red">${escapeHtml(dict.colorRed)} <strong>${counts.red}</strong></span>
+    `;
+
+    const totalCount = Math.max(1, enriched.length);
+    el.distBar.innerHTML = ["green", "yellow", "orange", "red"]
+      .filter((k) => counts[k] > 0)
+      .map(
+        (k) =>
+          `<span class="dist-seg ${k}" style="width: ${(counts[k] / totalCount) * 100}%"></span>`
+      )
+      .join("");
+
+    const activeT1 = enriched.filter(
+      (h) => h.manageT1case === "是" || h.manageT1case === "不適用"
+    );
+    const activeT2 = enriched.filter(
+      (h) => h.manageT2case === "是" || h.manageT2case === "不適用"
+    );
+    const activeAny = new Set([...activeT1, ...activeT2].map((h) => h.code));
+    el.kpiResusCount.textContent = dict.resusCount(activeAny.size);
+    el.kpiResusSub.textContent = dict.resusSub(activeT1.length, activeT2.length);
+
+    el.countAll.textContent = enriched.length;
+    el.countHk.textContent = enriched.filter((h) => h.region === "hk").length;
+    el.countKln.textContent = enriched.filter((h) => h.region === "kln").length;
+    el.countNt.textContent = enriched.filter((h) => h.region === "nt").length;
+  }
+
+  function mapsNavUrl(hospital) {
+    if (hospital.lat != null && hospital.lng != null) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${hospital.lat},${hospital.lng}`;
+    }
+    const query = state.lang === "en" ? `${hospital.nameEn} A&E` : `${hospital.nameTc} 急症室`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  }
+
+  function renderLocationSection(enriched) {
+    const dict = t();
+    const isEn = state.lang === "en";
+    const loc = state.userLocation;
+
+    el.districtSelect.value = loc && loc.type === "district" ? loc.id : "";
+    el.quickDistricts.querySelectorAll(".chip-btn").forEach((btn) => {
+      btn.classList.toggle(
+        "active",
+        Boolean(loc && loc.type === "district" && btn.dataset.district === loc.id)
+      );
+    });
+
+    if (!loc) {
+      state.nearestCode = null;
+      state.fastestCode = null;
+      el.mapFitNearBtn.classList.add("hidden");
+      el.clearLocBtn.classList.add("hidden");
+      el.locationStatus.classList.add("hidden");
+      el.recPlaceholder.classList.remove("hidden");
+      el.comparisonGrid.classList.add("hidden");
+      el.travelDisclaimer.classList.add("hidden");
+      el.sortOptionTotal.disabled = true;
+      el.sortOptionDistance.disabled = true;
+      el.sortOptionTotal.textContent = dict.sortTotalDisabled;
+      el.sortOptionDistance.textContent = dict.sortDistDisabled;
+      if (state.sortBy !== "wait") {
+        state.sortBy = "wait";
+        el.sortSelect.value = "wait";
+      }
+      return;
+    }
+
+    el.mapFitNearBtn.classList.remove("hidden");
+    el.clearLocBtn.classList.remove("hidden");
+    el.sortOptionTotal.disabled = false;
+    el.sortOptionDistance.disabled = false;
+    el.sortOptionTotal.textContent = dict.sortTotalEnabled;
+    el.sortOptionDistance.textContent = dict.sortDistEnabled;
+
+    const locDisplayName = isEn ? loc.nameEn || loc.name : loc.name;
+    el.locationStatus.classList.remove("hidden");
+    el.locationStatus.innerHTML =
+      loc.type === "gps"
+        ? dict.locStatusGps(loc.lat.toFixed(4), loc.lng.toFixed(4))
+        : dict.locStatusDistrict(escapeHtml(locDisplayName));
+
+    const reachable = enriched.filter((h) => h.travel && !h.travel.ferryRequired);
+    const pool = reachable.length > 0 ? reachable : enriched.filter((h) => h.travel);
+
+    if (pool.length === 0) {
+      state.nearestCode = null;
+      state.fastestCode = null;
+      return;
+    }
+
+    const nearest = [...pool].sort((a, b) => a.travel.distanceKm - b.travel.distanceKm)[0];
+    const withWait = pool.filter((h) => h.totalMinutes != null);
+    const fastestTotal =
+      withWait.length > 0
+        ? [...withWait].sort((a, b) => {
+            if (a.totalMinutes !== b.totalMinutes) return a.totalMinutes - b.totalMinutes;
+            const p95a = a.t45p95Minutes ?? 9999;
+            const p95b = b.t45p95Minutes ?? 9999;
+            if (p95a !== p95b) return p95a - p95b;
+            return a.travel.distanceKm - b.travel.distanceKm;
+          })[0]
+        : nearest;
+
+    state.nearestCode = nearest.code;
+    state.fastestCode = fastestTotal.code;
+
+    el.recPlaceholder.classList.add("hidden");
+    el.comparisonGrid.classList.remove("hidden");
+    el.travelDisclaimer.classList.remove("hidden");
+
+    const nearestTotalStr =
+      nearest.totalMinutes != null ? formatDuration(nearest.totalMinutes, state.lang) : "--";
+    const fastestTotalStr =
+      fastestTotal.totalMinutes != null ? formatDuration(fastestTotal.totalMinutes, state.lang) : "--";
+
+    const sameHospital = nearest.code === fastestTotal.code;
+    const savedMinutes =
+      nearest.totalMinutes != null && fastestTotal.totalMinutes != null
+        ? nearest.totalMinutes - fastestTotal.totalMinutes
+        : 0;
+
+    el.recNearestCard.innerHTML = buildRecCardHtml({
+      badge: dict.badgeNearest,
+      badgeClass: "badge-nearest",
+      hospital: nearest,
+      totalText: nearestTotalStr,
+      highlightNote: sameHospital
+        ? dict.sameHospitalNearest
+        : dict.distOnlyApprox(nearest.travel.distanceKm.toFixed(1)),
+    });
+
+    const fastestNote = sameHospital
+      ? dict.sameHospitalFastest
+      : savedMinutes > 0
+      ? dict.fasterBy(formatDuration(savedMinutes, state.lang))
+      : dict.similarToNearest;
+
+    el.recFastestCard.innerHTML = buildRecCardHtml({
+      badge: dict.badgeFastest,
+      badgeClass: "badge-fastest",
+      hospital: fastestTotal,
+      totalText: fastestTotalStr,
+      highlightNote: fastestNote,
+      showSplitBar: true,
+    });
+  }
+
+  function buildRecCardHtml({ badge, badgeClass, hospital, totalText, highlightNote, showSplitBar }) {
+    const dict = t();
+    const isEn = state.lang === "en";
+    const status = hospital.status;
+    const travelMin = hospital.travel.travelMinutes;
+    const waitMin = hospital.t45p50Minutes || 0;
+    const total = Math.max(1, travelMin + waitMin);
+    const travelPct = Math.round((travelMin / total) * 100);
+    const waitPct = 100 - travelPct;
+    const waitStr = hospWaitText(hospital, "t45p50");
+    const districtLabel = isEn ? hospital.districtEn || hospital.districtTc : hospital.districtTc;
+
+    return `
+      <div class="rec-top">
+        <span class="rec-badge ${badgeClass}">${escapeHtml(badge)}</span>
+        <span class="status-pill status-${status.key}">${escapeHtml(waitStr)}</span>
+      </div>
+      <div class="rec-title-group">
+        <h3>${escapeHtml(hospPrimaryName(hospital))}</h3>
+        <p class="rec-en">${escapeHtml(hospSecondaryName(hospital))} · ${escapeHtml(districtLabel)}</p>
+      </div>
+      <p class="rec-highlight">${escapeHtml(highlightNote)}</p>
+
+      <div class="rec-metrics">
+        <div class="rec-metric">
+          <span>${escapeHtml(dict.metricDist)}</span>
+          <strong>${escapeHtml(dict.approxKm(hospital.travel.distanceKm.toFixed(1)))}</strong>
+        </div>
+        <div class="rec-metric">
+          <span>${escapeHtml(dict.metricTravel)}</span>
+          <strong>${escapeHtml(dict.approxDur(formatDuration(travelMin, state.lang)))}</strong>
+        </div>
+        <div class="rec-metric">
+          <span>${escapeHtml(dict.metricWait)}</span>
+          <strong class="text-${status.key}">${escapeHtml(waitStr)}</strong>
+        </div>
+        <div class="rec-metric rec-metric-total">
+          <span>${escapeHtml(dict.metricTotal)}</span>
+          <strong>${escapeHtml(dict.approxDur(totalText))}</strong>
+        </div>
+      </div>
+
+      ${
+        showSplitBar
+          ? `<div class="split-bar-wrap" aria-label="Travel vs Wait breakdown">
+              <div class="split-bar">
+                <span class="split-travel" style="width:${travelPct}%"></span>
+                <span class="split-wait status-${status.key}" style="width:${waitPct}%"></span>
+              </div>
+              <div class="split-legend">
+                <span>${escapeHtml(dict.splitTravelLegend(travelMin))}</span>
+                <span>${escapeHtml(dict.splitWaitLegend(waitStr))}</span>
+              </div>
+            </div>`
+          : ""
+      }
+
+      <div class="rec-actions">
+        <a href="${mapsNavUrl(hospital)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+          ${escapeHtml(dict.navBtnShort)}
+        </a>
+        <a href="tel:${escapeHtml(hospital.tel.replace(/\s+/g, ""))}" class="btn btn-secondary btn-sm">
+          📞 ${escapeHtml(hospital.tel)}
+        </a>
+      </div>
+    `;
+  }
+
+  function getFilteredAndSorted(enriched) {
+    const query = state.search.trim().toLowerCase();
+
+    const filtered = enriched.filter((h) => {
+      if (state.region !== "all" && h.region !== state.region) return false;
+      if (state.status !== "all" && h.status.key !== state.status) return false;
+      if (query) {
+        const haystack = [
+          h.nameTc,
+          h.nameEn,
+          h.districtTc,
+          h.districtEn,
+          h.clusterTc,
+          h.clusterEn,
+          h.addressTc,
+          h.addressEn,
+          h.regionTc,
+          h.regionEn,
+          ...(h.tags || []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      if (state.sortBy === "distance" && a.travel && b.travel) {
+        return a.travel.distanceKm - b.travel.distanceKm;
+      }
+      if (state.sortBy === "total" && a.travel && b.travel) {
+        if (a.travel.ferryRequired !== b.travel.ferryRequired) {
+          return a.travel.ferryRequired ? 1 : -1;
+        }
+        const ta = a.totalMinutes ?? 99999;
+        const tb = b.totalMinutes ?? 99999;
+        if (ta !== tb) return ta - tb;
+      }
+      const wa = a.t45p50Minutes ?? 99999;
+      const wb = b.t45p50Minutes ?? 99999;
+      if (wa !== wb) return wa - wb;
+      const p95a = a.t45p95Minutes ?? 99999;
+      const p95b = b.t45p95Minutes ?? 99999;
+      if (p95a !== p95b) return p95a - p95b;
+      const t3a = a.t3p50Minutes ?? 99999;
+      const t3b = b.t3p50Minutes ?? 99999;
+      if (t3a !== t3b) return t3a - t3b;
+      if (a.travel && b.travel) return a.travel.distanceKm - b.travel.distanceKm;
+      return hospPrimaryName(a).localeCompare(hospPrimaryName(b), state.lang === "en" ? "en" : "zh-HK");
+    });
+
+    return sorted;
+  }
+
+  function buildAlertBadges(hospital) {
+    const dict = t();
+    const badges = [];
+    if (
+      hospital.manageT1case === "不適用" ||
+      (hospital.t1wt && hospital.t1wt.includes("搶救"))
+    ) {
+      badges.push(`<span class="alert-badge alert-critical">${escapeHtml(dict.alertT1Multi)}</span>`);
+    } else if (hospital.manageT1case === "是") {
+      badges.push(`<span class="alert-badge alert-t1">${escapeHtml(dict.alertT1)}</span>`);
+    }
+
+    if (
+      hospital.manageT2case === "不適用" ||
+      (hospital.t2wt && hospital.t2wt.includes("搶救"))
+    ) {
+      badges.push(`<span class="alert-badge alert-critical">${escapeHtml(dict.alertT2Multi)}</span>`);
+    } else if (hospital.manageT2case === "是") {
+      badges.push(`<span class="alert-badge alert-t2">${escapeHtml(dict.alertT2)}</span>`);
+    }
+    return badges.join("");
+  }
+
+  function renderHospitalGrid(enriched) {
+    const dict = t();
+    const isEn = state.lang === "en";
+    const list = getFilteredAndSorted(enriched);
+
+    el.resultsCountText.textContent = dict.resultsCount(list.length, enriched.length);
+
+    if (list.length === 0) {
+      el.hospitalGrid.innerHTML = "";
+      el.emptyState.classList.remove("hidden");
+      return;
+    }
+
+    el.emptyState.classList.add("hidden");
+
+    el.hospitalGrid.innerHTML = list
+      .map((h, index) => {
+        const status = h.status;
+        const pct =
+          h.t45p50Minutes != null
+            ? Math.min(100, Math.max(8, Math.round((h.t45p50Minutes / 360) * 100)))
+            : 0;
+        const alertHtml = buildAlertBadges(h);
+        const telHref = h.tel.replace(/\s+/g, "");
+
+        const regionLabel = isEn ? h.regionEn || h.regionTc : h.regionTc;
+        const districtLabel = isEn ? h.districtEn || h.districtTc : h.districtTc;
+        const clusterLabel = isEn ? h.clusterEn || h.clusterTc : h.clusterTc;
+        const addressLabel = isEn ? h.addressEn || h.addressTc : h.addressTc;
+
+        const t45p50Str = hospWaitText(h, "t45p50");
+        const t45p95Str = hospWaitText(h, "t45p95");
+        const t1Str = hospWaitText(h, "t1wt");
+        const t2Str = hospWaitText(h, "t2wt");
+        const t3p50Str = hospWaitText(h, "t3p50");
+        const t3p95Str = hospWaitText(h, "t3p95");
+
+        let distanceHtml = "";
+        if (h.travel) {
+          const totalText =
+            h.totalMinutes != null ? formatDuration(h.totalMinutes, state.lang) : "--";
+          const travelNote = isEn ? h.travel.noteEn : h.travel.note;
+          distanceHtml = `
+            <div class="distance-row ${h.travel.ferryRequired ? "is-ferry" : ""}">
+              <div class="dist-item">
+                <span>${escapeHtml(dict.cardDistLabel)}</span>
+                <strong>${escapeHtml(dict.approxKm(h.travel.distanceKm.toFixed(1)))}</strong>
+              </div>
+              <div class="dist-item">
+                <span>${escapeHtml(
+                  h.travel.ferryRequired ? dict.cardFerryLabel : dict.cardTravelLabel
+                )}</span>
+                <strong>${escapeHtml(dict.approxDur(formatDuration(h.travel.travelMinutes, state.lang)))}</strong>
+              </div>
+              <div class="dist-item">
+                <span>${escapeHtml(dict.cardTotalLabel)}</span>
+                <strong>${escapeHtml(dict.approxDur(totalText))}</strong>
+              </div>
+            </div>
+            ${
+              travelNote
+                ? `<div class="travel-note">${h.travel.ferryRequired ? "⛴️" : "🚘"} ${escapeHtml(
+                    travelNote
+                  )}</div>`
+                : ""
+            }
+          `;
+        }
+
+        return `
+          <article class="hospital-card status-${status.key}" data-code="${escapeHtml(h.code)}">
+            <div class="card-accent"></div>
+            <div class="card-body">
+              <div class="card-top">
+                <div class="rank-and-region">
+                  <span class="rank-badge">#${index + 1}</span>
+                  <span class="region-tag">${escapeHtml(regionLabel)} · ${escapeHtml(districtLabel)}</span>
+                </div>
+                <span class="status-pill status-${status.key}">
+                  <span class="dot"></span>${escapeHtml(status.label)}
+                </span>
+              </div>
+
+              <div class="hosp-heading">
+                <h3>${escapeHtml(hospPrimaryName(h))}</h3>
+                <p class="hosp-en">${escapeHtml(hospSecondaryName(h))}</p>
+                <p class="hosp-cluster">${escapeHtml(clusterLabel)}</p>
+              </div>
+
+              ${alertHtml ? `<div class="alert-row">${alertHtml}</div>` : ""}
+
+              <div class="wait-hero">
+                <div class="wait-main">
+                  <span class="wait-label">${escapeHtml(dict.waitT45Label)}</span>
+                  <div class="wait-numbers">
+                    <strong class="wait-big text-${status.key}">${escapeHtml(t45p50Str)}</strong>
+                    <span class="wait-sub">${escapeHtml(dict.waitMedianSub)}</span>
+                  </div>
+                </div>
+                <div class="wait-p95">
+                  <span class="p95-label">${escapeHtml(dict.waitP95Label)}</span>
+                  <strong>${escapeHtml(dict.waitP95Val(t45p95Str))}</strong>
+                </div>
+              </div>
+
+              <div class="wait-meter" aria-hidden="true">
+                <div class="wait-meter-fill status-${status.key}" style="width: ${pct}%"></div>
+              </div>
+
+              <div class="triage-mini-grid">
+                <div class="triage-cell">
+                  <span class="triage-title">${escapeHtml(dict.triageT1)}</span>
+                  <strong>${escapeHtml(t1Str)}</strong>
+                </div>
+                <div class="triage-cell">
+                  <span class="triage-title">${escapeHtml(dict.triageT2)}</span>
+                  <strong>${escapeHtml(t2Str)}</strong>
+                </div>
+                <div class="triage-cell">
+                  <span class="triage-title">${escapeHtml(dict.triageT3)}</span>
+                  <strong>${escapeHtml(t3p50Str)}</strong>
+                  <small>${escapeHtml(dict.triageT3Most(t3p95Str))}</small>
+                </div>
+              </div>
+
+              ${distanceHtml}
+
+              <div class="hosp-meta">
+                <div class="meta-line">
+                  <span class="meta-icon" aria-hidden="true">📍</span>
+                  <span>${escapeHtml(addressLabel)}</span>
+                </div>
+                <div class="meta-line">
+                  <span class="meta-icon" aria-hidden="true">📞</span>
+                  <a href="tel:${escapeHtml(telHref)}" class="tel-link">${escapeHtml(h.tel)}</a>
+                  <button type="button" class="copy-tel-btn" data-tel="${escapeHtml(
+                    h.tel
+                  )}" data-hosp="${escapeHtml(hospPrimaryName(h))}" title="${escapeHtml(
+          dict.copyTitle
+        )}">${escapeHtml(dict.copyBtn)}</button>
+                </div>
+              </div>
+
+              <div class="card-footer-actions">
+                <a href="${mapsNavUrl(h)}" target="_blank" rel="noopener noreferrer" class="btn btn-map">
+                  ${escapeHtml(dict.navBtnShort)}
+                </a>
+                <button type="button" class="btn btn-secondary btn-focus-map" data-focus-map="${escapeHtml(
+                  h.code
+                )}">
+                  ${escapeHtml(dict.focusMapBtn)}
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function syncFilterUI() {
+    el.regionTabs.forEach((btn) => {
+      const active = btn.dataset.region === state.region;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+
+    el.statusPills.forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.status === state.status);
+    });
+  }
+
+  function syncMap(filteredList, fitMode) {
+    if (!RadarMap) return;
+    RadarMap.render({
+      lang: state.lang,
+      hospitals: filteredList,
+      userLocation: state.userLocation,
+      nearestCode: state.nearestCode,
+      fastestCode: state.fastestCode,
+      formatDuration,
+      escapeHtml,
+      mapsNavUrl,
+    });
+    if (fitMode === "near" && state.userLocation) {
+      RadarMap.fitNearUser();
+    } else if (fitMode === "visible") {
+      RadarMap.fitVisible(filteredList, state.userLocation);
+    } else if (fitMode === "all") {
+      RadarMap.fitAllHK();
+    }
+  }
+
+  function renderAll(fitMode) {
+    syncFilterUI();
+    const enriched = enrichHospitals();
+    renderStatusHeader(enriched);
+    renderLocationSection(enriched);
+    const filteredList = getFilteredAndSorted(enriched);
+    renderHospitalGrid(enriched);
+
+    let effectiveFit = fitMode;
+    if (!effectiveFit && !state.hasAutoFittedInitial && filteredList.length > 0) {
+      state.hasAutoFittedInitial = true;
+      if (state.userLocation) {
+        effectiveFit = "near";
+      } else if (state.region !== "all") {
+        effectiveFit = "visible";
+      } else {
+        effectiveFit = "all";
+      }
+    }
+    syncMap(filteredList, effectiveFit);
+  }
+
+  function setDistrictLocation(districtId) {
+    const dist = DISTRICT_BY_ID[districtId];
+    if (!dist) return;
+    state.userLocation = {
+      type: "district",
+      id: dist.id,
+      name: dist.name,
+      nameEn: dist.nameEn,
+      region: dist.region,
+      isCheungChau: Boolean(dist.isCheungChau),
+      lat: dist.lat,
+      lng: dist.lng,
+    };
+    saveLocation(state.userLocation);
+  }
+
+  function bindEvents() {
+    el.langToggle.addEventListener("click", () => {
+      setLanguage(state.lang === "zh" ? "en" : "zh");
+    });
+
+    el.themeToggle.addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark");
+    });
+
+    el.refreshBtn.addEventListener("click", () => {
+      fetchWaitTimes(true);
+    });
+
+    el.retryBtn.addEventListener("click", () => {
+      fetchWaitTimes(true);
+    });
+
+    el.regionTabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.region = btn.dataset.region;
+        localStorage.setItem(STORAGE_KEYS.REGION, state.region);
+        renderAll(state.region === "all" && !state.userLocation ? "all" : "visible");
+      });
+    });
+
+    el.statusPills.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.status = btn.dataset.status;
+        renderAll("visible");
+      });
+    });
+
+    el.searchInput.addEventListener("input", (e) => {
+      state.search = e.target.value;
+      const enriched = enrichHospitals();
+      renderHospitalGrid(enriched);
+      syncMap(getFilteredAndSorted(enriched));
+    });
+
+    el.sortSelect.addEventListener("change", (e) => {
+      state.sortBy = e.target.value;
+      renderHospitalGrid(enrichHospitals());
+    });
+
+    el.districtSelect.addEventListener("change", (e) => {
+      const id = e.target.value;
+      if (!id) {
+        state.userLocation = null;
+        saveLocation(null);
+        renderAll("all");
+      } else {
+        setDistrictLocation(id);
+        renderAll("near");
+      }
+    });
+
+    el.quickDistricts.addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip-btn");
+      if (!btn) return;
+      setDistrictLocation(btn.dataset.district);
+      renderAll("near");
+    });
+
+    el.gpsBtn.addEventListener("click", () => {
+      const dict = t();
+      if (!navigator.geolocation) {
+        showToast(dict.toastGpsUnsupported);
+        return;
+      }
+      el.gpsBtn.disabled = true;
+      el.gpsBtn.innerHTML = `<span>${escapeHtml(dict.gpsLocating)}</span>`;
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          el.gpsBtn.disabled = false;
+          el.gpsBtn.innerHTML = `<span>${escapeHtml(t().gpsBtn)}</span>`;
+          state.userLocation = {
+            type: "gps",
+            name: "GPS 目前位置",
+            nameEn: "GPS Current Location",
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          };
+          saveLocation(state.userLocation);
+          renderAll("near");
+          showToast(t().toastGpsOk);
+        },
+        (err) => {
+          el.gpsBtn.disabled = false;
+          el.gpsBtn.innerHTML = `<span>${escapeHtml(t().gpsBtn)}</span>`;
+          showToast(err.code === 1 ? t().toastGpsDenied : t().toastGpsFail);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    });
+
+    el.clearLocBtn.addEventListener("click", () => {
+      state.userLocation = null;
+      saveLocation(null);
+      renderAll("all");
+    });
+
+    el.resetFiltersBtn.addEventListener("click", () => {
+      state.region = "all";
+      state.status = "all";
+      state.search = "";
+      el.searchInput.value = "";
+      localStorage.setItem(STORAGE_KEYS.REGION, "all");
+      renderAll("all");
+    });
+
+    el.mapFitAllBtn.addEventListener("click", () => {
+      if (state.mapCollapsed) expandMap();
+      if (RadarMap) RadarMap.fitAllHK();
+    });
+
+    el.mapFitNearBtn.addEventListener("click", () => {
+      if (state.mapCollapsed) expandMap();
+      if (RadarMap) RadarMap.fitNearUser();
+    });
+
+    el.mapToggleBtn.addEventListener("click", () => {
+      if (state.mapCollapsed) {
+        expandMap();
+      } else {
+        state.mapCollapsed = true;
+        el.mapBody.classList.add("hidden");
+        el.mapToggleBtn.textContent = t().mapExpand;
+        el.mapToggleBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    el.supportTopBtn.addEventListener("click", openSupportModal);
+    el.openSupportBtn.addEventListener("click", openSupportModal);
+    el.closeSupportModal.addEventListener("click", closeSupportModal);
+    el.supportModal.addEventListener("click", (e) => {
+      if (e.target === el.supportModal) {
+        closeSupportModal();
+        return;
+      }
+      const copyPaymeBtn = e.target.closest("[data-copy-payme]");
+      if (copyPaymeBtn) {
+        const val = copyPaymeBtn.getAttribute("data-copy-payme");
+        if (navigator.clipboard && val) {
+          navigator.clipboard.writeText(val).then(
+            () => showToast(t().toastCopiedPayme),
+            () => showToast(val)
+          );
+        } else if (val) {
+          showToast(val);
+        }
+        return;
+      }
+
+      const copyFpsBtn = e.target.closest("[data-copy-fps]");
+      if (copyFpsBtn) {
+        const val = copyFpsBtn.getAttribute("data-copy-fps");
+        if (navigator.clipboard && val) {
+          navigator.clipboard.writeText(val).then(
+            () => showToast(t().toastCopiedFps(val)),
+            () => showToast(val)
+          );
+        } else if (val) {
+          showToast(val);
+        }
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !el.supportModal.classList.contains("hidden")) {
+        closeSupportModal();
+      }
+    });
+
+    el.hospitalGrid.addEventListener("click", (e) => {
+      const focusBtn = e.target.closest("[data-focus-map]");
+      if (focusBtn) {
+        const code = focusBtn.getAttribute("data-focus-map");
+        if (state.mapCollapsed) expandMap();
+        el.mapSection.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (RadarMap) RadarMap.focusHospital(code);
+        return;
+      }
+
+      const btn = e.target.closest(".copy-tel-btn");
+      if (!btn) return;
+      const tel = btn.dataset.tel;
+      const hosp = btn.dataset.hosp;
+      if (navigator.clipboard && tel) {
+        navigator.clipboard.writeText(tel).then(
+          () => showToast(t().toastCopied(hosp, tel)),
+          () => showToast(t().toastTel(tel))
+        );
+      } else {
+        showToast(t().toastTel(tel));
+      }
+    });
+  }
+
+  function expandMap() {
+    state.mapCollapsed = false;
+    el.mapBody.classList.remove("hidden");
+    el.mapToggleBtn.textContent = t().mapCollapse;
+    el.mapToggleBtn.setAttribute("aria-expanded", "true");
+    if (RadarMap) RadarMap.invalidateSize();
+  }
+
+  function jumpToHospitalCard(code) {
+    const card = el.hospitalGrid.querySelector(`[data-code="${code}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    card.classList.remove("is-highlighted");
+    void card.offsetWidth;
+    card.classList.add("is-highlighted");
+    setTimeout(() => card.classList.remove("is-highlighted"), 1800);
+  }
+
+  function applyQueryParams() {
+    const params = new URLSearchParams(window.location.search);
+    const langParam = params.get("lang");
+    if (langParam === "en" || langParam === "zh") {
+      state.lang = langParam;
+    }
+    const themeParam = params.get("theme");
+    if (themeParam === "dark" || themeParam === "light") {
+      state.theme = themeParam;
+    }
+    const regionParam = params.get("region");
+    if (regionParam && ["all", "hk", "kln", "nt"].includes(regionParam)) {
+      state.region = regionParam;
+    }
+    const districtParam = params.get("district");
+    if (districtParam && DISTRICT_BY_ID[districtParam]) {
+      setDistrictLocation(districtParam);
+    }
+    if (params.get("support") === "1") {
+      state.openSupportOnLoad = true;
+    }
+  }
+
+  function init() {
+    applyQueryParams();
+    applyTheme(state.theme);
+    applyStaticLanguage();
+    if (RadarMap) {
+      RadarMap.init("aeMap", {
+        lang: state.lang,
+        onCardJump: jumpToHospitalCard,
+        onTileWarning: () => {
+          el.mapWarning.textContent = t().mapTileWarning;
+          el.mapWarning.classList.remove("hidden");
+        },
+      });
+    }
+    bindEvents();
+    if (state.openSupportOnLoad && window.HKRadarSupportConfig?.enabled) {
+      openSupportModal();
+    }
+    startCountdown();
+    fetchWaitTimes(false);
+  }
+
+  init();
+})();

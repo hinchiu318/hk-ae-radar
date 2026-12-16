@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-HK" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" id="themeColorMeta" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="HK A&amp;E Radar" />
+  <title>全港急症室實時輪候雷達 · HK A&amp;E Waiting Time Radar</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=2" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=2" />
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導航列 -->
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="radar-emblem">
+            <img src="./assets/icon-192.png?v=2" alt="HK A&amp;E Waiting Time Radar" class="brand-icon-img" width="44" height="44" />
+          </div>
+          <div class="brand-text">
+            <h1 id="brandTitle">全港急症室實時輪候雷達</h1>
+            <p class="brand-sub" id="brandSub">HK A&amp;E Waiting Time Radar · 醫管局官方 Open Data · 零廣告</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="refresh-pill" id="refreshPill" title="每 5 分鐘自動向醫管局 API 更新">
+            <span class="live-dot" id="liveDot"></span>
+            <span class="refresh-label" id="refreshLabel">自動刷新</span>
+            <strong id="countdownText">05:00</strong>
+          </div>
+          <button type="button" class="btn btn-secondary" id="refreshBtn" aria-label="立即更新數據">
+            <svg class="icon icon-spin-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span id="refreshBtnLabel">立即更新</span>
+          </button>
+          <button type="button" class="btn btn-icon btn-support-top" id="supportTopBtn" aria-label="支持開發者 / Support" title="支持維持零廣告運作">
+            <span aria-hidden="true">☕</span>
+            <span id="supportTopLabel">支持</span>
+          </button>
+          <button type="button" class="btn btn-icon" id="langToggle" aria-label="Switch Language / 切換語言" title="Switch Language / 切換語言">
+            <span aria-hidden="true">🌐</span>
+            <span id="langLabel">EN</span>
+          </button>
+          <button type="button" class="btn btn-icon" id="themeToggle" aria-label="切換深淺色模式" title="切換深淺色模式">
+            <span id="themeIcon" aria-hidden="true">🌙</span>
+            <span class="theme-text" id="themeLabel">深色</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- 官方時間與狀態摘要條 -->
+      <section class="status-strip card" aria-label="官方更新時間與全港概況">
+        <div class="status-meta">
+          <div class="official-time-row">
+            <span class="source-badge" id="sourceBadge">官方即時數據</span>
+            <span class="official-time">
+              <span id="officialTimePrefix">醫管局最後更新：</span><strong id="officialUpdateTime">載入中...</strong>
+            </span>
+            <span class="local-fetch-time" id="localFetchTime"></span>
+          </div>
+          <div class="stale-banner hidden" id="staleBanner" role="status"></div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid">
+          <div class="kpi-box kpi-fast">
+            <span class="kpi-label" id="kpiFastestLabel">全港最短輪候（次緊急/非緊急中位數）</span>
+            <strong class="kpi-value" id="kpiFastestWait">--</strong>
+            <span class="kpi-sub" id="kpiFastestHosp">載入中...</span>
+          </div>
+          <div class="kpi-box kpi-slow">
+            <span class="kpi-label" id="kpiSlowestLabel">全港最長輪候（次緊急/非緊急中位數）</span>
+            <strong class="kpi-value" id="kpiSlowestWait">--</strong>
+            <span class="kpi-sub" id="kpiSlowestHosp">載入中...</span>
+          </div>
+          <div class="kpi-box kpi-dist">
+            <span class="kpi-label" id="kpiDistLabel">18 間急症室實時狀態分佈</span>
+            <div class="dist-counts" id="distCounts">
+              <span class="dist-chip green">綠 <strong>-</strong></span>
+              <span class="dist-chip yellow">黃 <strong>-</strong></span>
+              <span class="dist-chip orange">橙 <strong>-</strong></span>
+              <span class="dist-chip red">紅 <strong>-</strong></span>
+            </div>
+            <div class="dist-bar" id="distBar" aria-hidden="true"></div>
+          </div>
+          <div class="kpi-box kpi-resus">
+            <span class="kpi-label" id="kpiResusLabel">搶救／危急個案提示</span>
+            <strong class="kpi-value" id="kpiResusCount">--</strong>
+            <span class="kpi-sub" id="kpiResusSub">正處理第 I / II 類個案醫院</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 我喺邊區？定位與智能比較 -->
+      <section class="location-panel card" aria-label="我喺邊區及就診時間比較">
+        <div class="location-header">
+          <div>
+            <h2 id="locationTitle">📍 我喺邊區？</h2>
+            <p class="section-desc" id="locationDesc">選擇你身處嘅地區或用 GPS 定位，即刻幫你對比「最近醫院」同「計埋車程整體最快睇到醫生」嘅選擇</p>
+          </div>
+          <div class="location-controls">
+            <div class="select-wrap">
+              <label for="districtSelect" class="sr-only">Select Hong Kong District / 選擇香港地區</label>
+              <select id="districtSelect" class="select-input"></select>
+            </div>
+            <button type="button" class="btn btn-primary" id="gpsBtn">
+              <span>📡 GPS 自動定位</span>
+            </button>
+            <button type="button" class="btn btn-ghost hidden" id="clearLocBtn">清除位置</button>
+          </div>
+        </div>
+
+        <!-- 熱門地區快選 -->
+        <div class="quick-districts" id="quickDistricts" aria-label="熱門地區快選"></div>
+
+        <div class="location-status hidden" id="locationStatus"></div>
+
+        <!-- 智能對比建議卡片 -->
+        <div class="recommendation-placeholder" id="recPlaceholder">
+          <p id="recPlaceholderText">👆 點選上方地區或按 <strong>GPS 自動定位</strong>，即時比較「最近醫院」與「計埋車程整體最快見醫生」建議！</p>
+        </div>
+
+        <div class="comparison-grid hidden" id="comparisonGrid">
+          <article class="rec-card rec-nearest" id="recNearestCard"></article>
+          <article class="rec-card rec-fastest" id="recFastestCard"></article>
+        </div>
+
+        <p class="travel-disclaimer hidden" id="travelDisclaimer"></p>
+      </section>
+
+      <!-- 篩選及搜尋工具列 -->
+      <section class="toolbar card" aria-label="分區篩選、狀態篩選與排序">
+        <div class="toolbar-row">
+          <div class="region-tabs" role="tablist" aria-label="分區篩選">
+            <button type="button" class="tab-btn active" data-region="all" role="tab" aria-selected="true"><span id="tabAllLabel">全部</span> <span class="tab-count" id="countAll">18</span></button>
+            <button type="button" class="tab-btn" data-region="hk" role="tab" aria-selected="false"><span id="tabHkLabel">港島</span> <span class="tab-count" id="countHk">3</span></button>
+            <button type="button" class="tab-btn" data-region="kln" role="tab" aria-selected="false"><span id="tabKlnLabel">九龍</span> <span class="tab-count" id="countKln">4</span></button>
+            <button type="button" class="tab-btn" data-region="nt" role="tab" aria-selected="false"><span id="tabNtLabel">新界及離島</span> <span class="tab-count" id="countNt">11</span></button>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input type="search" id="searchInput" class="search-input" placeholder="搜尋醫院、地區或英文名..." aria-label="搜尋醫院" />
+            </div>
+
+            <div class="sort-wrap">
+              <label for="sortSelect" class="sr-only">Sort / 排序方式</label>
+              <select id="sortSelect" class="select-input select-compact">
+                <option value="wait" id="sortOptionWait">排序：最短輪候時間</option>
+                <option value="total" id="sortOptionTotal" disabled>排序：車程＋輪候最快（需先選地區）</option>
+                <option value="distance" id="sortOptionDistance" disabled>排序：直線距離最近（需先選地區）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-filter-row" aria-label="輪候狀態色標篩選">
+          <span class="filter-label" id="statusFilterLabel">色標說明 / 篩選：</span>
+          <button type="button" class="legend-pill active" data-status="all" id="legendAll">全部顯示</button>
+          <button type="button" class="legend-pill status-green" data-status="green" id="legendGreen"><span class="dot"></span>綠 · 較快（≤ 1 小時）</button>
+          <button type="button" class="legend-pill status-yellow" data-status="yellow" id="legendYellow"><span class="dot"></span>黃 · 一般（1.5–2 小時）</button>
+          <button type="button" class="legend-pill status-orange" data-status="orange" id="legendOrange"><span class="dot"></span>橙 · 繁忙（2.5–3 小時）</button>
+          <button type="button" class="legend-pill status-red" data-status="red" id="legendRed"><span class="dot"></span>紅 · 爆滿（&gt; 3 小時）</button>
+        </div>
+      </section>
+
+      <!-- 全港急症室實時互動地圖 -->
+      <section class="map-section card" id="mapSection" aria-label="全港急症室實時地圖雷達">
+        <div class="map-header">
+          <div>
+            <h2 id="mapTitle">🗺️ 全港急症室實時地圖雷達</h2>
+            <p class="section-desc" id="mapDesc">地圖同步顯示篩選後各醫院色標及輪候時間，點擊圖釘可查看詳情、路線距離或即時導航</p>
+          </div>
+          <div class="map-controls">
+            <button type="button" class="btn btn-secondary btn-sm" id="mapFitAllBtn">顯示全港</button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="mapFitNearBtn">聚焦附近</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="mapToggleBtn" aria-expanded="true">收合地圖</button>
+          </div>
+        </div>
+        <div class="map-warning hidden" id="mapWarning" role="status"></div>
+        <div class="map-body" id="mapBody">
+          <div id="aeMap" class="ae-map" role="region" aria-label="香港急症室分佈地圖"></div>
+        </div>
+      </section>
+
+      <!-- 錯誤提示 -->
+      <div class="error-box hidden" id="errorBox" role="alert">
+        <div>
+          <strong id="errorTitle">⚠️ 暫時未能載入醫管局即時數據</strong>
+          <p id="errorMessage"></p>
+        </div>
+        <button type="button" class="btn btn-primary" id="retryBtn">重試連線</button>
+      </div>
+
+      <!-- 醫院輪候卡片列表 -->
+      <section aria-label="全港急症室實時輪候列表">
+        <div class="results-meta">
+          <span id="resultsCountText">顯示 18 間公立醫院急症室</span>
+          <span class="results-hint" id="resultsHint">主要色標及排序以第 IV 及 V 類（次緊急及非緊急）中位數輪候時間為準</span>
+        </div>
+
+        <div class="hospital-grid" id="hospitalGrid">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+
+        <div class="empty-state hidden" id="emptyState">
+          <p id="emptyText">找不到符合篩選條件嘅急症室，請嘗試更改分區或清除搜尋關鍵字。</p>
+          <button type="button" class="btn btn-secondary" id="resetFiltersBtn">重設全部篩選</button>
+        </div>
+      </section>
+
+      <!-- 低調自願打賞支持卡 -->
+      <section class="support-banner card" id="supportSection" aria-label="自願打賞支持">
+        <div class="support-banner-text">
+          <div class="support-badge-row">
+            <span class="support-pill" id="supportPill">☕ 零廣告 · 免費維護</span>
+          </div>
+          <h3 id="supportTitle">覺得呢個雷達幫到你？歡迎隨心請我飲杯咖啡</h3>
+          <p id="supportDesc">本工具完全免費、零廣告亦無追蹤器。如深夜急症輪候時幫到你慳時間，歡迎自願打賞支持伺服器與持續更新。</p>
+        </div>
+        <div class="support-banner-actions">
+          <button type="button" class="btn btn-support-cta" id="openSupportBtn">
+            <span aria-hidden="true">☕</span>
+            <span id="openSupportLabel">自願支持（PayMe / FPS / 咖啡）</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 醫管局官方分流說明與免責聲明 -->
+      <footer class="disclaimer-section card" id="disclaimerFooter"></footer>
+    </main>
+  </div>
+
+  <!-- 自願打賞彈窗 -->
+  <div class="modal-backdrop hidden" id="supportModal" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="supportModalTitle">☕ 自願支持零廣告運作</h3>
+          <p class="modal-sub" id="supportModalSub">所有功能永久免費開放，無需註冊、無廣告、無追蹤</p>
+        </div>
+        <button type="button" class="modal-close" id="closeSupportModal" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body" id="supportModalBody"></div>
+      <div class="modal-footer">
+        <p class="modal-note" id="supportModalNote"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 複製提示 -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./vendor/leaflet/leaflet.js"></script>
+  <script src="./support-config.js"></script>
+  <script src="./hospitals.js"></script>
+  <script src="./map.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
