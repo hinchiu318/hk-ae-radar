@@ -2,8 +2,14 @@ name: Collect HK A&E Hourly History
 
 on:
   schedule:
-    - cron: "7 * * * *"
+    - cron: "19,49 * * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Overwrite snapshot if current HKT hour already exists"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -41,7 +47,12 @@ jobs:
           python-version: "3.12"
 
       - name: Run hourly snapshot collector
-        run: python3 scripts/collect_snapshot.py --data-dir _data_branch/data --baseline-days 90
+        run: |
+          if [ "${{ inputs.force }}" = "true" ]; then
+            python3 scripts/collect_snapshot.py --data-dir _data_branch/data --baseline-days 90
+          else
+            python3 scripts/collect_snapshot.py --data-dir _data_branch/data --baseline-days 90 --skip-existing-hour
+          fi
 
       - name: Commit and push to data branch
         run: |
