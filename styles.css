@@ -690,6 +690,15 @@ body {
   background: linear-gradient(180deg, var(--primary-soft), var(--surface-alt) 55%);
 }
 
+.rec-backup {
+  border-color: var(--border);
+  background: var(--surface-alt);
+}
+
+.rec-backup .rec-highlight {
+  color: var(--text-muted);
+}
+
 .rec-top {
   display: flex;
   justify-content: space-between;

@@ -88,11 +88,15 @@
       locStatusDistrict: (name) => `<span>📍 已選擇所在地區：<strong>${name}</strong></span>`,
       badgeNearest: "📍 距離最近醫院",
       badgeFastest: "⚡ 計埋車程整體最快",
+      badgeBothFastestNearest: "📍 距離最近 · ⚡ 整體最快",
+      badgeRunnerUp: "🥈 次快備選醫院",
       sameHospitalNearest: "目前同時係最快見醫生選擇",
       distOnlyApprox: (km) => `距離僅約 ${km} km`,
       sameHospitalFastest: "最近醫院已經係目前整體最快選擇 ✓",
       fasterBy: (dur) => `比去最近醫院預計快約 ${dur} 見到醫生！`,
       similarToNearest: "與最近醫院相若",
+      slowerBy: (dur) => `比最快醫院預計多約 ${dur}（備選參考）`,
+      sameAsFastestBackup: "預計總耗時與最快醫院相若（備選參考）",
       metricDist: "直線距離",
       metricTravel: "估算車程",
       metricWait: "急症室輪候",
@@ -266,11 +270,15 @@
       locStatusDistrict: (name) => `<span>📍 Selected District: <strong>${name}</strong></span>`,
       badgeNearest: "📍 Nearest Hospital",
       badgeFastest: "⚡ Fastest Overall",
+      badgeBothFastestNearest: "📍 Nearest · ⚡ Fastest Overall",
+      badgeRunnerUp: "🥈 Next Fastest Backup",
       sameHospitalNearest: "Also the fastest overall choice right now",
       distOnlyApprox: (km) => `Only ~${km} km straight-line away`,
       sameHospitalFastest: "Your nearest hospital is already the fastest overall ✓",
       fasterBy: (dur) => `Estimated ~${dur} faster than going to the nearest hospital!`,
       similarToNearest: "Similar total time to nearest hospital",
+      slowerBy: (dur) => `Estimated ~${dur} slower than fastest (backup option)`,
+      sameAsFastestBackup: "Similar total time to fastest option (backup)",
       metricDist: "Distance",
       metricTravel: "Est. Travel",
       metricWait: "A&E Wait",
@@ -1384,7 +1392,7 @@
 
     const nearest = [...pool].sort((a, b) => a.travel.distanceKm - b.travel.distanceKm)[0];
     const withWait = pool.filter((h) => h.totalMinutes != null);
-    const fastestTotal =
+    const sortedByTotal =
       withWait.length > 0
         ? [...withWait].sort((a, b) => {
             if (a.totalMinutes !== b.totalMinutes) return a.totalMinutes - b.totalMinutes;
@@ -1392,8 +1400,9 @@
             const p95b = b.t45p95Minutes ?? 9999;
             if (p95a !== p95b) return p95a - p95b;
             return a.travel.distanceKm - b.travel.distanceKm;
-          })[0]
-        : nearest;
+          })
+        : [nearest];
+    const fastestTotal = sortedByTotal[0];
 
     state.nearestCode = nearest.code;
     state.fastestCode = fastestTotal.code;
@@ -1413,30 +1422,70 @@
         ? nearest.totalMinutes - fastestTotal.totalMinutes
         : 0;
 
-    el.recNearestCard.innerHTML = buildRecCardHtml({
-      badge: dict.badgeNearest,
-      badgeClass: "badge-nearest",
-      hospital: nearest,
-      totalText: nearestTotalStr,
-      highlightNote: sameHospital
-        ? dict.sameHospitalNearest
-        : dict.distOnlyApprox(nearest.travel.distanceKm.toFixed(1)),
-    });
+    if (sameHospital) {
+      const runnerUp =
+        sortedByTotal.find((h) => h.code !== fastestTotal.code) ||
+        pool.find((h) => h.code !== fastestTotal.code) ||
+        null;
 
-    const fastestNote = sameHospital
-      ? dict.sameHospitalFastest
-      : savedMinutes > 0
-      ? dict.fasterBy(formatDuration(savedMinutes, state.lang))
-      : dict.similarToNearest;
+      el.recNearestCard.className = "rec-card rec-fastest";
+      el.recNearestCard.innerHTML = buildRecCardHtml({
+        badge: dict.badgeBothFastestNearest,
+        badgeClass: "badge-fastest",
+        hospital: fastestTotal,
+        totalText: fastestTotalStr,
+        highlightNote: dict.sameHospitalFastest,
+        showSplitBar: true,
+      });
 
-    el.recFastestCard.innerHTML = buildRecCardHtml({
-      badge: dict.badgeFastest,
-      badgeClass: "badge-fastest",
-      hospital: fastestTotal,
-      totalText: fastestTotalStr,
-      highlightNote: fastestNote,
-      showSplitBar: true,
-    });
+      if (runnerUp) {
+        const runnerUpTotalStr =
+          runnerUp.totalMinutes != null ? formatDuration(runnerUp.totalMinutes, state.lang) : "--";
+        const extraMinutes =
+          runnerUp.totalMinutes != null && fastestTotal.totalMinutes != null
+            ? runnerUp.totalMinutes - fastestTotal.totalMinutes
+            : 0;
+        el.recFastestCard.className = "rec-card rec-backup";
+        el.recFastestCard.innerHTML = buildRecCardHtml({
+          badge: dict.badgeRunnerUp,
+          badgeClass: "badge-nearest",
+          hospital: runnerUp,
+          totalText: runnerUpTotalStr,
+          highlightNote:
+            extraMinutes > 0
+              ? dict.slowerBy(formatDuration(extraMinutes, state.lang))
+              : dict.sameAsFastestBackup,
+          showSplitBar: true,
+        });
+      } else {
+        el.recFastestCard.className = "rec-card rec-backup hidden";
+        el.recFastestCard.innerHTML = "";
+      }
+    } else {
+      el.recNearestCard.className = "rec-card rec-nearest";
+      el.recNearestCard.innerHTML = buildRecCardHtml({
+        badge: dict.badgeNearest,
+        badgeClass: "badge-nearest",
+        hospital: nearest,
+        totalText: nearestTotalStr,
+        highlightNote: dict.distOnlyApprox(nearest.travel.distanceKm.toFixed(1)),
+      });
+
+      const fastestNote =
+        savedMinutes > 0
+          ? dict.fasterBy(formatDuration(savedMinutes, state.lang))
+          : dict.similarToNearest;
+
+      el.recFastestCard.className = "rec-card rec-fastest";
+      el.recFastestCard.innerHTML = buildRecCardHtml({
+        badge: dict.badgeFastest,
+        badgeClass: "badge-fastest",
+        hospital: fastestTotal,
+        totalText: fastestTotalStr,
+        highlightNote: fastestNote,
+        showSplitBar: true,
+      });
+    }
 
     renderPostRecStrip(enriched, fastestTotal, fastestTotalStr, locDisplayName);
   }
