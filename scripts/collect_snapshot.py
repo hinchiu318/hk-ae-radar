@@ -280,16 +280,19 @@ def main() -> None:
         default=90,
         help="Rolling window size (in days) for baseline.json",
     )
+    parser.add_argument(
+        "--skip-existing-hour",
+        action="store_true",
+        help="Exit without fetching or writing if current HKT hour already exists in archive",
+    )
     args = parser.parse_args()
 
     data_dir = Path(args.data_dir)
     archive_dir = data_dir / "archive"
     now_hkt = datetime.now(HKT)
+    hour_key = now_hkt.strftime("%Y-%m-%dT%H")
 
-    payload = fetch_ha_json()
-    snapshot = build_snapshot(payload, now_hkt)
-
-    # 1. Update monthly cold archive (retained indefinitely, deduplicated per HKT hour)
+    # 1. Load monthly cold archive & check idempotency before fetching
     month_key = now_hkt.strftime("%Y-%m")
     archive_path = archive_dir / f"{month_key}.json"
     archive_doc = load_json(
@@ -297,6 +300,14 @@ def main() -> None:
         {"schemaVersion": 1, "month": month_key, "snapshots": []},
     )
     by_hour = {s["hour"]: s for s in archive_doc.get("snapshots", []) if "hour" in s}
+
+    if args.skip_existing_hour and hour_key in by_hour:
+        print(f"Snapshot for {hour_key} already exists; skipping.")
+        return
+
+    payload = fetch_ha_json()
+    snapshot = build_snapshot(payload, now_hkt)
+
     by_hour[snapshot["hour"]] = snapshot
     archive_doc["month"] = month_key
     archive_doc["updatedAtHkt"] = now_hkt.strftime("%Y-%m-%d %H:%M:%S")
