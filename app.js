@@ -26,7 +26,11 @@
     LANG: "hk_ae_radar_lang",
     LOCATION: "hk_ae_radar_location",
     REGION: "hk_ae_radar_region",
+    VISITS: "hk_ae_radar_visits",
+    PWA_DISMISSED: "hk_ae_radar_pwa_dismissed",
   };
+  const SESSION_VISIT_KEY = "hk_ae_radar_visit_counted";
+  const DEFAULT_CANONICAL_URL = "https://hinchiu318.github.io/hk-ae-radar/";
 
   const QUICK_DISTRICT_IDS = [
     "yau_tsim_mong",
@@ -43,7 +47,7 @@
   const I18N = {
     zh: {
       htmlLang: "zh-HK",
-      pageTitle: "全港急症室實時輪候雷達 · HK A&E Waiting Time Radar",
+      pageTitle: "香港急症室輪候時間實時雷達｜急症室等幾耐一目了然 · HK A&E Waiting Time Radar",
       brandTitle: "全港急症室實時輪候雷達",
       brandSub: "HK A&E Waiting Time Radar · 醫管局官方 Open Data · 零廣告",
       refreshTitle: "每 5 分鐘自動向醫管局 API 更新",
@@ -157,12 +161,30 @@
       toastTel: (tel) => `電話：${tel}`,
       supportTop: "支持",
       supportPill: "☕ 零廣告 · 免費維護",
-      supportTitle: "覺得呢個雷達幫到你？歡迎隨心請我飲杯咖啡",
-      supportDesc: "本工具完全免費、零廣告亦無追蹤器。如深夜急症輪候時幫到你慳時間，歡迎自願打賞支持伺服器與持續更新。",
-      supportCta: "自願支持（PayMe / FPS / 咖啡）",
+      supportTitle: "覺得呢個雷達幫到你？歡迎自願支持維護成本",
+      supportDesc: "本工具完全免費、零廣告，只用匿名統計，唔收集個人資料。如深夜急症輪候時幫到你慳時間，歡迎自願支持維護成本。",
+      supportCta: "自願支持維護成本（PayMe / FPS / 咖啡）",
       supportModalTitle: "☕ 自願支持零廣告運作",
-      supportModalSub: (dev) => `由 ${dev} 個人維護 · 所有功能永久免費開放`,
-      supportModalNote: "純屬自願打賞，唔涉及任何醫療服務或收費解鎖功能。無論有無打賞，所有功能永遠免費無廣告。",
+      supportModalSub: (dev) => `由 ${dev} 個人維護 · 零廣告 · 只用匿名統計，唔收集個人資料`,
+      supportModalNote: "純屬自願支持維護成本，無定價、無回報、唔涉及任何醫療服務或收費解鎖功能。無論有無支持，所有功能永遠免費無廣告。",
+      shareCardLabel: "📤 分享實時輪候概況",
+      shareWhatsappLabel: "WhatsApp 轉發",
+      shareCopyLabel: "複製連結",
+      shareSummary: (minW, minH, maxW, maxH) =>
+        `而家全港最短輪候 ${minW}（${minH}），最長 ${maxW}（${maxH}）`,
+      shareTextFull: (summary, recLine, url) =>
+        `${summary}${recLine ? `\n${recLine}` : ""}\n即時查看：${url}`,
+      shareRecLine: (locName, hospName, totalText) =>
+        `📍 由${locName}出發，計埋車程整體最快係${hospName}（預計共 ${totalText}）`,
+      toastCopiedShare: "已複製即時輪候摘要及連結",
+      contextualTipText: "☕ 覺得呢個建議幫你慳到時間？",
+      contextualTipPayme: "自願支持維護成本（PayMe）↗",
+      contextualTipModal: "自願支持維護成本",
+      pwaTitle: "加入主畫面，急症一按即開",
+      pwaDescAndroid: "將呢個雷達加到手機主畫面，下次無需再開瀏覽器搜尋。",
+      pwaDescIos: "點按 Safari 底部「分享」圖示，再選「加入主畫面」即可一按即開。",
+      pwaBtnInstall: "加入主畫面",
+      pwaBtnGotIt: "知道了",
       supportSetupHint: "🛠️ 尚未填入個人收款資料（預覽模式）：只需編輯 static/support-config.js 填入你嘅 PayMe、FPS 或 Buy Me a Coffee 連結／QR Code 圖片路徑，就會自動顯示正式收款方式！",
       supportPaymeTitle: "PayMe（香港用戶最方便）",
       supportPaymeDesc: "透過 PayMe PayLink 或掃描 QR Code 隨心打賞",
@@ -196,7 +218,7 @@
             <h3>⚠️ 官方免責聲明及求診須知</h3>
             <p>以上急症室輪候時間統計數字由<strong>香港醫院管理局（HA）</strong>根據現有最新資訊及過去數小時數據估算，<strong>僅供參考</strong>，並非實際保證輪候時間。</p>
             <p>急症室會<strong>優先診治被分流為危殆及危急的病人</strong>，次緊急及非緊急類病人可能需要較長時間等候，敬請體諒。病況輕微的市民亦可考慮使用其他醫療服務（<a href="https://apps.pcdirectory.gov.hk/public/tc" target="_blank" rel="noopener noreferrer">基層醫療指南</a> 或 <a href="https://www.hkdoctors.org" target="_blank" rel="noopener noreferrer">香港醫生網</a>）。如遇緊急情況，請立即致電 <strong>999</strong>。</p>
-            <p class="data-credit">數據來源：<a href="https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json" target="_blank" rel="noopener noreferrer">香港醫院管理局 Open Data API (aedwtdata2)</a> · 地圖底圖：香港地政總署 · 零廣告</p>
+            <p class="data-credit">數據來源：<a href="https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json" target="_blank" rel="noopener noreferrer">香港醫院管理局 Open Data API (aedwtdata2)</a> · 地圖底圖：香港地政總署 · 零廣告 · 只用匿名統計，唔收集個人資料</p>
           </div>
         </div>
       `,
@@ -317,12 +339,30 @@
       toastTel: (tel) => `Tel: ${tel}`,
       supportTop: "Tip",
       supportPill: "☕ Ad-Free · Free Forever",
-      supportTitle: "Found this radar helpful? Buy the developer a coffee",
-      supportDesc: "100% free with zero ads or trackers. If this saved you hours during a late-night visit, voluntary tips help keep it maintained.",
-      supportCta: "Support (PayMe / FPS / Coffee)",
+      supportTitle: "Found this radar helpful? Voluntarily support maintenance",
+      supportDesc: "100% free with zero ads — anonymous stats only, no personal data collected. If this saved you time during a late-night visit, voluntary tips help cover maintenance costs.",
+      supportCta: "Support Maintenance (PayMe / FPS / Coffee)",
       supportModalTitle: "☕ Support This Ad-Free Radar",
-      supportModalSub: (dev) => `Independently maintained by ${dev} · Free forever`,
-      supportModalNote: "100% voluntary tip. No paid tiers, no locked features, and no medical services sold — every feature stays free & ad-free.",
+      supportModalSub: (dev) => `Independently maintained by ${dev} · Ad-free · Anonymous stats only, no personal data`,
+      supportModalNote: "100% voluntary contribution toward maintenance costs. No pricing, no perks, no locked features, and no medical services sold — every feature stays free & ad-free.",
+      shareCardLabel: "📤 Share Live Waiting Times",
+      shareWhatsappLabel: "Share on WhatsApp",
+      shareCopyLabel: "Copy Link",
+      shareSummary: (minW, minH, maxW, maxH) =>
+        `HK A&E now: shortest ${minW} (${minH}), longest ${maxW} (${maxH})`,
+      shareTextFull: (summary, recLine, url) =>
+        `${summary}${recLine ? `\n${recLine}` : ""}\nLive radar: ${url}`,
+      shareRecLine: (locName, hospName, totalText) =>
+        `📍 From ${locName}, fastest overall is ${hospName} (~${totalText} total)`,
+      toastCopiedShare: "Copied live wait summary & link",
+      contextualTipText: "☕ Did this comparison save you time?",
+      contextualTipPayme: "Voluntarily support maintenance (PayMe) ↗",
+      contextualTipModal: "Voluntarily support maintenance",
+      pwaTitle: "Add to Home Screen for quick access",
+      pwaDescAndroid: "Install this radar on your phone so it opens in one tap next time.",
+      pwaDescIos: "Tap Safari's Share icon, then choose \"Add to Home Screen\" for one-tap access.",
+      pwaBtnInstall: "Add to Home Screen",
+      pwaBtnGotIt: "Got it",
       supportSetupHint: "🛠️ Setup preview mode: Edit static/support-config.js with your PayMe link/QR, FPS ID/QR, or Buy Me a Coffee URL to go live!",
       supportPaymeTitle: "PayMe (HSBC Hong Kong)",
       supportPaymeDesc: "Send a quick voluntary tip via PayLink or QR code",
@@ -356,7 +396,7 @@
             <h3>⚠️ Official Disclaimer &amp; Medical Advisory</h3>
             <p>A&amp;E waiting times are provided by the <strong>Hong Kong Hospital Authority (HA)</strong> based on recent hours and latest information. Figures are for <strong>reference only</strong> and are not guaranteed waiting times.</p>
             <p>A&amp;E departments <strong>prioritize critical and emergency patients</strong>. Patients with mild conditions may consider primary care clinics (<a href="https://apps.pcdirectory.gov.hk/public/en" target="_blank" rel="noopener noreferrer">Primary Care Directory</a> or <a href="https://www.hkdoctors.org" target="_blank" rel="noopener noreferrer">HK Doctors</a>). For emergencies, call <strong>999</strong> immediately.</p>
-            <p class="data-credit">Data Source: <a href="https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json" target="_blank" rel="noopener noreferrer">Hospital Authority Open Data API (aedwtdata2)</a> · Basemap: Lands Department, HKSAR · Ad-Free</p>
+            <p class="data-credit">Data Source: <a href="https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json" target="_blank" rel="noopener noreferrer">Hospital Authority Open Data API (aedwtdata2)</a> · Basemap: Lands Department, HKSAR · Zero Ads · Anonymous stats only, no personal data</p>
           </div>
         </div>
       `,
@@ -384,6 +424,9 @@
     hasAutoFittedInitial: false,
     countdown: AUTO_REFRESH_SECONDS,
     theme: loadSavedTheme(),
+    latestShareText: "",
+    openSupportOnLoad: false,
+    forcePwaPrompt: false,
   };
 
   const el = {
@@ -433,6 +476,16 @@
     comparisonGrid: document.getElementById("comparisonGrid"),
     recNearestCard: document.getElementById("recNearestCard"),
     recFastestCard: document.getElementById("recFastestCard"),
+    postRecStrip: document.getElementById("postRecStrip"),
+    shareCardLabel: document.getElementById("shareCardLabel"),
+    shareSummaryText: document.getElementById("shareSummaryText"),
+    shareWhatsappBtn: document.getElementById("shareWhatsappBtn"),
+    shareWhatsappLabel: document.getElementById("shareWhatsappLabel"),
+    shareCopyBtn: document.getElementById("shareCopyBtn"),
+    shareCopyLabel: document.getElementById("shareCopyLabel"),
+    contextualTipBar: document.getElementById("contextualTipBar"),
+    contextualTipText: document.getElementById("contextualTipText"),
+    contextualTipLink: document.getElementById("contextualTipLink"),
     travelDisclaimer: document.getElementById("travelDisclaimer"),
 
     regionTabs: document.querySelectorAll(".tab-btn"),
@@ -490,11 +543,66 @@
     supportModalNote: document.getElementById("supportModalNote"),
     closeSupportModal: document.getElementById("closeSupportModal"),
     disclaimerFooter: document.getElementById("disclaimerFooter"),
+    pwaInstallBanner: document.getElementById("pwaInstallBanner"),
+    pwaInstallTitle: document.getElementById("pwaInstallTitle"),
+    pwaInstallDesc: document.getElementById("pwaInstallDesc"),
+    pwaInstallBtn: document.getElementById("pwaInstallBtn"),
+    pwaDismissBtn: document.getElementById("pwaDismissBtn"),
     toast: document.getElementById("toast"),
   };
 
   let timerHandle = null;
   let toastTimeout = null;
+  let deferredInstallPrompt = null;
+  let isIosDevice = false;
+
+  function getCanonicalUrl() {
+    const cfg = window.HKRadarSiteConfig || {};
+    return (cfg.canonicalUrl || DEFAULT_CANONICAL_URL).trim();
+  }
+
+  function initAnalytics() {
+    if (!Array.isArray(window.__HKRadarTrackedEvents)) {
+      window.__HKRadarTrackedEvents = [];
+    }
+    const cfg = window.HKRadarSiteConfig || {};
+    const code = (cfg.goatcounterCode || "").trim();
+    if (!code) return;
+    const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    if (isLocal && !cfg.trackLocalhost) return;
+    if (document.querySelector("script[data-goatcounter]")) return;
+
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://gc.zgo.at/count.js";
+    script.setAttribute("data-goatcounter", `https://${code}.goatcounter.com/count`);
+    document.head.appendChild(script);
+  }
+
+  function trackEvent(eventPath, title) {
+    try {
+      if (!Array.isArray(window.__HKRadarTrackedEvents)) {
+        window.__HKRadarTrackedEvents = [];
+      }
+      window.__HKRadarTrackedEvents.push({
+        path: eventPath,
+        title: title || eventPath,
+        ts: Date.now(),
+      });
+      if (window.__HKRadarTrackedEvents.length > 50) {
+        window.__HKRadarTrackedEvents.shift();
+      }
+      if (window.goatcounter && typeof window.goatcounter.count === "function") {
+        window.goatcounter.count({
+          path: eventPath,
+          title: title || eventPath,
+          event: true,
+        });
+      }
+    } catch (_e) {
+      // Analytics failures must never disrupt the app
+    }
+  }
 
   function t() {
     return I18N[state.lang] || I18N.zh;
@@ -640,6 +748,11 @@
     el.clearLocBtn.textContent = dict.clearLoc;
     el.recPlaceholderText.innerHTML = dict.recPlaceholderHtml;
     el.travelDisclaimer.innerHTML = dict.travelDisclaimerHtml;
+    el.shareCardLabel.textContent = dict.shareCardLabel;
+    el.shareWhatsappLabel.textContent = dict.shareWhatsappLabel;
+    el.shareCopyLabel.textContent = dict.shareCopyLabel;
+    el.contextualTipText.textContent = dict.contextualTipText;
+    updatePwaBannerCopy();
 
     buildDistrictDropdown();
     buildQuickDistrictChips();
@@ -759,7 +872,7 @@
                     <strong>${escapeHtml(paymeUrl.replace(/^https?:\/\//i, ""))}</strong>
                   </div>
                   <div class="tip-links-row">
-                    <a href="${escapeHtml(paymeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">${escapeHtml(dict.supportPaymeBtn)} ↗</a>
+                    <a href="${escapeHtml(paymeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" data-track-tip="payme">${escapeHtml(dict.supportPaymeBtn)} ↗</a>
                     <button type="button" class="btn btn-secondary btn-sm" data-copy-payme="${escapeHtml(paymeUrl)}">${escapeHtml(dict.supportPaymeCopy)}</button>
                   </div>
                 </div>`
@@ -823,12 +936,12 @@
               ? `<div class="tip-links-row">
                   ${
                     bmacUrl
-                      ? `<a href="${escapeHtml(bmacUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-support-cta btn-sm">${escapeHtml(dict.supportBmacBtn)} ↗</a>`
+                      ? `<a href="${escapeHtml(bmacUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-support-cta btn-sm" data-track-tip="coffee">${escapeHtml(dict.supportBmacBtn)} ↗</a>`
                       : ""
                   }
                   ${
                     kofiUrl
-                      ? `<a href="${escapeHtml(kofiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${escapeHtml(dict.supportKofiBtn)} ↗</a>`
+                      ? `<a href="${escapeHtml(kofiUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" data-track-tip="coffee">${escapeHtml(dict.supportKofiBtn)} ↗</a>`
                       : ""
                   }
                 </div>`
@@ -1233,6 +1346,7 @@
       el.locationStatus.classList.add("hidden");
       el.recPlaceholder.classList.remove("hidden");
       el.comparisonGrid.classList.add("hidden");
+      el.postRecStrip.classList.add("hidden");
       el.travelDisclaimer.classList.add("hidden");
       el.sortOptionTotal.disabled = true;
       el.sortOptionDistance.disabled = true;
@@ -1323,6 +1437,58 @@
       highlightNote: fastestNote,
       showSplitBar: true,
     });
+
+    renderPostRecStrip(enriched, fastestTotal, fastestTotalStr, locDisplayName);
+  }
+
+  function renderPostRecStrip(enriched, fastestTotal, fastestTotalStr, locDisplayName) {
+    const dict = t();
+    const valid = enriched.filter((h) => h.t45p50Minutes != null);
+    if (valid.length === 0) {
+      el.postRecStrip.classList.add("hidden");
+      return;
+    }
+
+    const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+    const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
+    const fastestList = valid.filter((h) => h.t45p50Minutes === minWait);
+    const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
+
+    const minWaitStr = hospWaitText(fastestList[0], "t45p50");
+    const maxWaitStr = hospWaitText(slowestList[0], "t45p50");
+    const minHospNames = fastestList.slice(0, 2).map(hospShortDisplay).join(" / ");
+    const maxHospNames = slowestList.slice(0, 2).map(hospShortDisplay).join(" / ");
+
+    const summary = dict.shareSummary(minWaitStr, minHospNames, maxWaitStr, maxHospNames);
+    const recLine =
+      fastestTotal && fastestTotalStr && fastestTotalStr !== "--" && locDisplayName
+        ? dict.shareRecLine(locDisplayName, hospShortDisplay(fastestTotal), fastestTotalStr)
+        : "";
+    const shareText = dict.shareTextFull(summary, recLine, getCanonicalUrl());
+
+    state.latestShareText = shareText;
+    el.shareSummaryText.textContent = summary;
+    el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+
+    const cfg = window.HKRadarSupportConfig || { enabled: false };
+    if (cfg.enabled) {
+      const paymeUrl = safeExternalUrl(cfg.paymeUrl);
+      el.contextualTipText.textContent = dict.contextualTipText;
+      if (paymeUrl) {
+        el.contextualTipLink.href = paymeUrl;
+        el.contextualTipLink.textContent = dict.contextualTipPayme;
+        el.contextualTipLink.setAttribute("data-tip-mode", "payme");
+      } else {
+        el.contextualTipLink.href = "#supportSection";
+        el.contextualTipLink.textContent = dict.contextualTipModal;
+        el.contextualTipLink.setAttribute("data-tip-mode", "modal");
+      }
+      el.contextualTipBar.classList.remove("hidden");
+    } else {
+      el.contextualTipBar.classList.add("hidden");
+    }
+
+    el.postRecStrip.classList.remove("hidden");
   }
 
   function buildRecCardHtml({ badge, badgeClass, hospital, totalText, highlightNote, showSplitBar }) {
@@ -1383,7 +1549,7 @@
       }
 
       <div class="rec-actions">
-        <a href="${mapsNavUrl(hospital)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">
+        <a href="${mapsNavUrl(hospital)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" data-nav-hosp="${escapeHtml(hospital.code)}" data-nav-src="rec">
           ${escapeHtml(dict.navBtnShort)}
         </a>
         <a href="tel:${escapeHtml(hospital.tel.replace(/\s+/g, ""))}" class="btn btn-secondary btn-sm">
@@ -1615,7 +1781,7 @@
               </div>
 
               <div class="card-footer-actions">
-                <a href="${mapsNavUrl(h)}" target="_blank" rel="noopener noreferrer" class="btn btn-map">
+                <a href="${mapsNavUrl(h)}" target="_blank" rel="noopener noreferrer" class="btn btn-map" data-nav-hosp="${escapeHtml(h.code)}" data-nav-src="card">
                   ${escapeHtml(dict.navBtnShort)}
                 </a>
                 <button type="button" class="btn btn-secondary btn-focus-map" data-focus-map="${escapeHtml(
@@ -1753,6 +1919,7 @@
         saveLocation(null);
         renderAll("all");
       } else {
+        trackEvent(`event/district-select/${id}`, `Select district ${id}`);
         setDistrictLocation(id);
         renderAll("near");
       }
@@ -1761,12 +1928,53 @@
     el.quickDistricts.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip-btn");
       if (!btn) return;
-      setDistrictLocation(btn.dataset.district);
+      const id = btn.dataset.district;
+      trackEvent(`event/district-select/${id}`, `Quick district ${id}`);
+      setDistrictLocation(id);
       renderAll("near");
+    });
+
+    el.shareWhatsappBtn.addEventListener("click", () => {
+      trackEvent("event/share-whatsapp", "Share WhatsApp");
+    });
+
+    el.shareCopyBtn.addEventListener("click", () => {
+      trackEvent("event/share-copy", "Share Copy Link");
+      const text = state.latestShareText || getCanonicalUrl();
+      if (navigator.clipboard && text) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(t().toastCopiedShare),
+          () => showToast(getCanonicalUrl())
+        );
+      } else {
+        showToast(getCanonicalUrl());
+      }
+    });
+
+    el.contextualTipLink.addEventListener("click", (e) => {
+      const mode = el.contextualTipLink.getAttribute("data-tip-mode");
+      if (mode === "payme") {
+        trackEvent("event/tip-contextual-payme", "Contextual PayMe tip click");
+        return;
+      }
+      e.preventDefault();
+      trackEvent("event/tip-open-modal", "Open support modal (contextual)");
+      openSupportModal();
+    });
+
+    // Delegated tracking for all Google Maps external navigation links
+    document.addEventListener("click", (e) => {
+      const navLink = e.target.closest("a[data-nav-hosp]");
+      if (navLink) {
+        const code = navLink.getAttribute("data-nav-hosp");
+        const src = navLink.getAttribute("data-nav-src") || "unknown";
+        trackEvent(`event/nav-maps/${code}`, `Maps nav ${code} (${src})`);
+      }
     });
 
     el.gpsBtn.addEventListener("click", () => {
       const dict = t();
+      trackEvent("event/gps-click", "GPS button click");
       if (!navigator.geolocation) {
         showToast(dict.toastGpsUnsupported);
         return;
@@ -1778,6 +1986,7 @@
         (pos) => {
           el.gpsBtn.disabled = false;
           el.gpsBtn.innerHTML = `<span>${escapeHtml(t().gpsBtn)}</span>`;
+          trackEvent("event/gps-success", "GPS success");
           state.userLocation = {
             type: "gps",
             name: "GPS 目前位置",
@@ -1792,6 +2001,7 @@
         (err) => {
           el.gpsBtn.disabled = false;
           el.gpsBtn.innerHTML = `<span>${escapeHtml(t().gpsBtn)}</span>`;
+          if (err.code === 1) trackEvent("event/gps-denied", "GPS denied");
           showToast(err.code === 1 ? t().toastGpsDenied : t().toastGpsFail);
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
@@ -1834,16 +2044,28 @@
       }
     });
 
-    el.supportTopBtn.addEventListener("click", openSupportModal);
-    el.openSupportBtn.addEventListener("click", openSupportModal);
+    el.supportTopBtn.addEventListener("click", () => {
+      trackEvent("event/tip-open-modal", "Open support modal (top)");
+      openSupportModal();
+    });
+    el.openSupportBtn.addEventListener("click", () => {
+      trackEvent("event/tip-open-modal", "Open support modal (footer)");
+      openSupportModal();
+    });
     el.closeSupportModal.addEventListener("click", closeSupportModal);
     el.supportModal.addEventListener("click", (e) => {
       if (e.target === el.supportModal) {
         closeSupportModal();
         return;
       }
+      const tipLink = e.target.closest("[data-track-tip]");
+      if (tipLink) {
+        const kind = tipLink.getAttribute("data-track-tip");
+        trackEvent(`event/tip-${kind}-click`, `Tip ${kind} link click`);
+      }
       const copyPaymeBtn = e.target.closest("[data-copy-payme]");
       if (copyPaymeBtn) {
+        trackEvent("event/tip-payme-copy", "Copy PayMe PayLink");
         const val = copyPaymeBtn.getAttribute("data-copy-payme");
         if (navigator.clipboard && val) {
           navigator.clipboard.writeText(val).then(
@@ -1858,6 +2080,7 @@
 
       const copyFpsBtn = e.target.closest("[data-copy-fps]");
       if (copyFpsBtn) {
+        trackEvent("event/tip-fps-copy", "Copy FPS ID");
         const val = copyFpsBtn.getAttribute("data-copy-fps");
         if (navigator.clipboard && val) {
           navigator.clipboard.writeText(val).then(
@@ -1868,6 +2091,33 @@
           showToast(val);
         }
       }
+    });
+
+    el.pwaInstallBtn.addEventListener("click", () => {
+      trackEvent("event/pwa-install-click", "PWA install prompt click");
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice
+          .then((choice) => {
+            if (choice && choice.outcome === "accepted") {
+              trackEvent("event/pwa-install-accepted", "PWA install accepted");
+            }
+            deferredInstallPrompt = null;
+            el.pwaInstallBanner.classList.add("hidden");
+          })
+          .catch(() => {
+            el.pwaInstallBanner.classList.add("hidden");
+          });
+      } else {
+        localStorage.setItem(STORAGE_KEYS.PWA_DISMISSED, "1");
+        el.pwaInstallBanner.classList.add("hidden");
+      }
+    });
+
+    el.pwaDismissBtn.addEventListener("click", () => {
+      trackEvent("event/pwa-install-dismiss", "PWA install prompt dismissed");
+      localStorage.setItem(STORAGE_KEYS.PWA_DISMISSED, "1");
+      el.pwaInstallBanner.classList.add("hidden");
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !el.supportModal.classList.contains("hidden")) {
@@ -1939,10 +2189,89 @@
     if (params.get("support") === "1") {
       state.openSupportOnLoad = true;
     }
+    if (params.get("pwa_prompt") === "1") {
+      state.forcePwaPrompt = true;
+    }
+  }
+
+  function isStandalonePwa() {
+    return (
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function updatePwaBannerCopy() {
+    if (!el.pwaInstallBanner) return;
+    const dict = t();
+    el.pwaInstallTitle.textContent = dict.pwaTitle;
+    if (deferredInstallPrompt) {
+      el.pwaInstallDesc.textContent = dict.pwaDescAndroid;
+      el.pwaInstallBtn.textContent = dict.pwaBtnInstall;
+    } else if (isIosDevice) {
+      el.pwaInstallDesc.textContent = dict.pwaDescIos;
+      el.pwaInstallBtn.textContent = dict.pwaBtnGotIt;
+    } else {
+      el.pwaInstallDesc.textContent = dict.pwaDescAndroid;
+      el.pwaInstallBtn.textContent = dict.pwaBtnGotIt;
+    }
+  }
+
+  function maybeShowPwaPrompt() {
+    if (!el.pwaInstallBanner) return;
+    if (!state.forcePwaPrompt) {
+      if (isStandalonePwa()) return;
+      if (localStorage.getItem(STORAGE_KEYS.PWA_DISMISSED) === "1") return;
+      const visits = parseInt(localStorage.getItem(STORAGE_KEYS.VISITS) || "0", 10);
+      if (visits < 2) return;
+      if (!deferredInstallPrompt && !isIosDevice) return;
+    }
+    updatePwaBannerCopy();
+    el.pwaInstallBanner.classList.remove("hidden");
+  }
+
+  function initPwa() {
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {
+          // ignore SW registration failure in restricted environments
+        });
+      });
+    }
+
+    try {
+      if (!sessionStorage.getItem(SESSION_VISIT_KEY)) {
+        sessionStorage.setItem(SESSION_VISIT_KEY, "1");
+        const prev = parseInt(localStorage.getItem(STORAGE_KEYS.VISITS) || "0", 10);
+        const next = Number.isFinite(prev) ? prev + 1 : 1;
+        localStorage.setItem(STORAGE_KEYS.VISITS, String(next));
+      }
+    } catch (_e) {
+      // ignore storage errors
+    }
+
+    const ua = navigator.userAgent || "";
+    isIosDevice = /iPhone|iPad|iPod/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      maybeShowPwaPrompt();
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (el.pwaInstallBanner) el.pwaInstallBanner.classList.add("hidden");
+    });
+
+    if (state.forcePwaPrompt || isIosDevice) {
+      maybeShowPwaPrompt();
+    }
   }
 
   function init() {
     applyQueryParams();
+    initAnalytics();
     applyTheme(state.theme);
     applyStaticLanguage();
     if (RadarMap) {
@@ -1956,6 +2285,7 @@
       });
     }
     bindEvents();
+    initPwa();
     if (state.openSupportOnLoad && window.HKRadarSupportConfig?.enabled) {
       openSupportModal();
     }

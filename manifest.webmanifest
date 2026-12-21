@@ -1,7 +1,9 @@
 {
+  "id": "./",
+  "scope": "./",
   "name": "全港急症室實時輪候雷達 · HK A&E Radar",
   "short_name": "HK A&E Radar",
-  "description": "零廣告香港 18 間公立醫院急症室實時輪候時間雷達與互動地圖（醫管局官方 Open Data）",
+  "description": "即時查詢香港 18 間公立醫院急症室輪候時間（急症室等幾耐），支援互動地圖及車程比較。零廣告、只用匿名統計、醫管局官方 Open Data。",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f3f6fa",

@@ -230,7 +230,7 @@ window.HKRadarMap = (function () {
         <p class="map-pop-addr">📍 ${escapeHtml(addressLabel)}</p>
 
         <div class="map-pop-actions">
-          <a href="${mapsNavUrl(h)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">🗺️ ${
+          <a href="${mapsNavUrl(h)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" data-nav-hosp="${escapeHtml(h.code)}" data-nav-src="map">🗺️ ${
             isEn ? "Navigate" : "導航"
           }</a>
           <a href="tel:${escapeHtml(telHref)}" class="btn btn-secondary btn-sm">📞 ${escapeHtml(

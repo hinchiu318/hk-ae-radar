@@ -8,7 +8,50 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="HK A&amp;E Radar" />
-  <title>全港急症室實時輪候雷達 · HK A&amp;E Waiting Time Radar</title>
+  <title>香港急症室輪候時間實時雷達｜急症室等幾耐一目了然 · HK A&amp;E Waiting Time Radar</title>
+  <meta name="description" content="即時查詢全港 18 間公立醫院急症室輪候時間（急症室等幾耐），串接醫管局官方 Open Data。支援互動地圖及智能對比「最近醫院」vs「計埋車程整體最快」，零廣告、只用匿名統計、唔收集個人資料。" />
+  <meta name="keywords" content="急症室輪候時間,急症室等幾耐,香港急症室,公立醫院急症室,醫管局,HK A&amp;E waiting time,Hong Kong A&amp;E,Hospital Authority Open Data" />
+  <link rel="canonical" href="https://hinchiu318.github.io/hk-ae-radar/" />
+  <!-- Open Graph / WhatsApp / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_HK" />
+  <meta property="og:locale:alternate" content="en_HK" />
+  <meta property="og:site_name" content="全港急症室實時輪候雷達" />
+  <meta property="og:title" content="全港急症室實時輪候雷達｜18 間公立醫院急症室等幾耐" />
+  <meta property="og:description" content="醫管局官方 Open Data 即時更新：綠黃橙紅色標、互動地圖及「最近 vs 計埋車程整體最快」建議，零廣告、免費使用。" />
+  <meta property="og:url" content="https://hinchiu318.github.io/hk-ae-radar/" />
+  <meta property="og:image" content="https://hinchiu318.github.io/hk-ae-radar/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="全港急症室實時輪候雷達 — 18 間公立醫院急症室等幾耐一目了然" />
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="全港急症室實時輪候雷達｜HK A&amp;E Waiting Time Radar" />
+  <meta name="twitter:description" content="即時查詢香港 18 間公立醫院急症室輪候時間，比較最近與計埋車程整體最快選擇。零廣告、醫管局官方 Open Data。" />
+  <meta name="twitter:image" content="https://hinchiu318.github.io/hk-ae-radar/assets/og-card.png" />
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "全港急症室實時輪候雷達 · HK A&E Waiting Time Radar",
+    "url": "https://hinchiu318.github.io/hk-ae-radar/",
+    "description": "即時查詢全港 18 間公立醫院急症室輪候時間（急症室等幾耐），串接醫管局官方 Open Data，提供互動地圖與車程比較。",
+    "applicationCategory": "HealthApplication",
+    "operatingSystem": "Web",
+    "inLanguage": ["zh-HK", "en-HK"],
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "HKD"
+    },
+    "publisher": {
+      "@type": "Person",
+      "name": "HK Indie Developer"
+    }
+  }
+  </script>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png?v=2" />
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=2" />
@@ -138,6 +181,28 @@
           <article class="rec-card rec-fastest" id="recFastestCard"></article>
         </div>
 
+        <!-- 分享時刻 + 輕量情境打賞 -->
+        <div class="post-rec-strip hidden" id="postRecStrip">
+          <div class="share-moment-card">
+            <div class="share-moment-text">
+              <span class="share-card-label" id="shareCardLabel">📤 分享實時輪候概況</span>
+              <p class="share-summary-text" id="shareSummaryText"></p>
+            </div>
+            <div class="share-moment-actions">
+              <a href="https://wa.me/" id="shareWhatsappBtn" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
+                <span id="shareWhatsappLabel">WhatsApp 轉發</span>
+              </a>
+              <button type="button" id="shareCopyBtn" class="btn btn-secondary btn-sm">
+                <span id="shareCopyLabel">複製連結</span>
+              </button>
+            </div>
+          </div>
+          <div class="contextual-tip-bar hidden" id="contextualTipBar">
+            <span id="contextualTipText">☕ 覺得呢個建議幫你慳到時間？</span>
+            <a href="#" id="contextualTipLink" target="_blank" rel="noopener noreferrer" class="contextual-tip-link">自願支持維護成本（PayMe）↗</a>
+          </div>
+        </div>
+
         <p class="travel-disclaimer hidden" id="travelDisclaimer"></p>
       </section>
 
@@ -237,8 +302,8 @@
           <div class="support-badge-row">
             <span class="support-pill" id="supportPill">☕ 零廣告 · 免費維護</span>
           </div>
-          <h3 id="supportTitle">覺得呢個雷達幫到你？歡迎隨心請我飲杯咖啡</h3>
-          <p id="supportDesc">本工具完全免費、零廣告亦無追蹤器。如深夜急症輪候時幫到你慳時間，歡迎自願打賞支持伺服器與持續更新。</p>
+          <h3 id="supportTitle">覺得呢個雷達幫到你？歡迎自願支持維護成本</h3>
+          <p id="supportDesc">本工具完全免費、零廣告，只用匿名統計，唔收集個人資料。如深夜急症輪候時幫到你慳時間，歡迎自願支持維護成本。</p>
         </div>
         <div class="support-banner-actions">
           <button type="button" class="btn btn-support-cta" id="openSupportBtn">
@@ -259,7 +324,7 @@
       <div class="modal-header">
         <div>
           <h3 id="supportModalTitle">☕ 自願支持零廣告運作</h3>
-          <p class="modal-sub" id="supportModalSub">所有功能永久免費開放，無需註冊、無廣告、無追蹤</p>
+          <p class="modal-sub" id="supportModalSub">所有功能永久免費開放 · 零廣告 · 只用匿名統計，唔收集個人資料</p>
         </div>
         <button type="button" class="modal-close" id="closeSupportModal" aria-label="關閉">×</button>
       </div>
@@ -267,6 +332,19 @@
       <div class="modal-footer">
         <p class="modal-note" id="supportModalNote"></p>
       </div>
+    </div>
+  </div>
+
+  <!-- PWA 加入主畫面提示（第二次到訪起顯示） -->
+  <div class="pwa-install-banner hidden" id="pwaInstallBanner" role="dialog" aria-live="polite" aria-labelledby="pwaInstallTitle">
+    <img src="./assets/icon-192.png?v=2" alt="HK A&amp;E Radar" class="pwa-banner-icon" width="42" height="42" />
+    <div class="pwa-banner-text">
+      <strong id="pwaInstallTitle">加入主畫面，急症一按即開</strong>
+      <p id="pwaInstallDesc">將呢個雷達加到手機主畫面，下次無需再開瀏覽器搜尋。</p>
+    </div>
+    <div class="pwa-banner-actions">
+      <button type="button" class="btn btn-primary btn-sm" id="pwaInstallBtn">加入主畫面</button>
+      <button type="button" class="modal-close pwa-dismiss-btn" id="pwaDismissBtn" aria-label="關閉提示">×</button>
     </div>
   </div>
 
