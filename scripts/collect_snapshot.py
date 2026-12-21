@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""
+Phase 2 Hourly Snapshot Collector for HK A&E Waiting Time Radar.
+
+Fetches Hospital Authority official Open Data (`aedwtdata2-tc.json`) and maintains
+a 3-tier history store under `--data-dir` (intended for an isolated `data` branch):
+
+1. archive/YYYY-MM.json  — Monthly archive (deduplicated per HKT hour, retained indefinitely)
+2. recent-7d.json        — Rolling 7 days (168 hours) for lightweight frontend trend charts
+3. baseline.json         — Rolling 90-day (configurable) hourly baselines split by
+                           weekday vs weekend/HK public holiday, unlocking "Now vs Usual"
+                           once >= 28 distinct HKT dates are collected.
+
+Pure Python 3 stdlib — zero external dependencies.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import statistics
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+HA_AED_TC_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json"
+HKT = timezone(timedelta(hours=8))
+REQUEST_TIMEOUT_SECONDS = 15
+MAX_RETRIES = 2
+
+# 18 public hospitals TC name -> 3-letter code
+CODE_BY_TC: dict[str, str] = {
+    "東區尤德夫人那打素醫院": "PYN",
+    "瑪麗醫院": "QMH",
+    "律敦治醫院": "RH",
+    "明愛醫院": "CMC",
+    "廣華醫院": "KWH",
+    "伊利沙伯醫院": "QEH",
+    "基督教聯合醫院": "UCH",
+    "雅麗氏何妙齡那打素醫院": "AHN",
+    "北區醫院": "NDH",
+    "北大嶼山醫院": "NLT",
+    "博愛醫院": "POH",
+    "威爾斯親王醫院": "PWH",
+    "瑪嘉烈醫院": "PMH",
+    "長洲醫院": "SJH",
+    "天水圍醫院": "TSH",
+    "將軍澳醫院": "TKO",
+    "屯門醫院": "TMH",
+    "仁濟醫院": "YCH",
+}
+
+ALL_CODES = list(CODE_BY_TC.values())
+
+# Hong Kong General Holidays (YYYY-MM-DD) for 2026 & 2027 (HKSAR Gov gazetted dates)
+HK_PUBLIC_HOLIDAYS: set[str] = {
+    # 2026
+    "2026-01-01",
+    "2026-02-17", "2026-02-18", "2026-02-19",
+    "2026-04-03", "2026-04-04", "2026-04-06", "2026-04-07",
+    "2026-05-01", "2026-05-25",
+    "2026-06-19",
+    "2026-07-01",
+    "2026-09-26",
+    "2026-10-01", "2026-10-19",
+    "2026-12-25", "2026-12-26",
+    # 2027
+    "2027-01-01",
+    "2027-02-06", "2027-02-08", "2027-02-09",
+    "2027-03-26", "2027-03-27", "2027-03-29",
+    "2027-04-05",
+    "2027-05-01", "2027-05-13",
+    "2027-06-09",
+    "2027-07-01",
+    "2027-09-16",
+    "2027-10-01", "2027-10-08",
+    "2027-12-25", "2027-12-27",
+}
+
+
+def parse_duration_minutes(text: str | None) -> int | None:
+    if not text:
+        return None
+    cleaned = text.strip()
+    if any(tok in cleaned for tok in ("不適用", "N/A", "搶救", "resuscitation")):
+        return None
+    m = re.search(r"(\d+(?:\.\d+)?)", cleaned)
+    if not m:
+        return None
+    value = float(m.group(1))
+    is_hours = "小時" in cleaned or "hour" in cleaned.lower()
+    minutes = value * 60.0 if is_hours else value
+    if "超過" in cleaned or "over" in cleaned.lower() or "exceed" in cleaned.lower():
+        minutes += 15.0
+    elif "少於" in cleaned or "less" in cleaned.lower():
+        minutes = max(1.0, minutes - 1.0)
+    return int(round(minutes))
+
+
+def parse_manage_flag(text: str | None) -> int:
+    """0 = no active case, 1 = managing case ('是'), 2 = multiple/resuscitation ('不適用')."""
+    if not text:
+        return 0
+    cleaned = text.strip()
+    if "不適用" in cleaned or "搶救" in cleaned:
+        return 2
+    if cleaned == "是" or cleaned.lower() == "yes":
+        return 1
+    return 0
+
+
+def is_weekend_or_holiday(dt_hkt: datetime) -> bool:
+    date_str = dt_hkt.strftime("%Y-%m-%d")
+    return dt_hkt.weekday() >= 5 or date_str in HK_PUBLIC_HOLIDAYS
+
+
+def fetch_ha_json() -> dict[str, Any]:
+    last_err: Exception | None = None
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            req = urllib.request.Request(
+                HA_AED_TC_URL,
+                headers={
+                    "User-Agent": "HK-AE-Waiting-Time-Radar-Collector/1.0 (+https://hinchiu318.github.io/hk-ae-radar/)",
+                    "Accept": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+            last_err = exc
+            if attempt < MAX_RETRIES:
+                time.sleep(2.0 * (attempt + 1))
+    raise RuntimeError(f"Failed to fetch HA API after {MAX_RETRIES + 1} attempts: {last_err}")
+
+
+def build_snapshot(payload: dict[str, Any], now_hkt: datetime) -> dict[str, Any]:
+    hour_key = now_hkt.strftime("%Y-%m-%dT%H")
+    rows: dict[str, dict[str, int | None]] = {}
+
+    for row in payload.get("waitTime", []):
+        name_tc = (row.get("hospName") or "").strip()
+        code = CODE_BY_TC.get(name_tc)
+        if not code:
+            continue
+        rows[code] = {
+            "p50": parse_duration_minutes(row.get("t45p50")),
+            "p95": parse_duration_minutes(row.get("t45p95")),
+            "t3": parse_duration_minutes(row.get("t3p50")),
+            "t1": parse_manage_flag(row.get("manageT1case")),
+            "t2": parse_manage_flag(row.get("manageT2case")),
+        }
+
+    if len(rows) == 0:
+        raise RuntimeError("HA API returned zero recognized hospitals")
+
+    return {
+        "hour": hour_key,
+        "ts": now_hkt.strftime("%Y-%m-%d %H:%M:%S"),
+        "haUpdate": (payload.get("updateTime") or "").strip(),
+        "isOffday": is_weekend_or_holiday(now_hkt),
+        "h": rows,
+    }
+
+
+def load_json(path: Path, default: Any) -> Any:
+    if not path.is_file():
+        return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
+def load_archive_snapshots(archive_dir: Path, cutoff_dt: datetime) -> list[dict[str, Any]]:
+    if not archive_dir.is_dir():
+        return []
+    cutoff_month = cutoff_dt.strftime("%Y-%m")
+    cutoff_hour = cutoff_dt.strftime("%Y-%m-%dT%H")
+    by_hour: dict[str, dict[str, Any]] = {}
+
+    for file_path in sorted(archive_dir.glob("*.json")):
+        if file_path.stem < cutoff_month:
+            continue
+        try:
+            doc = json.loads(file_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        for snap in doc.get("snapshots", []):
+            hk = snap.get("hour", "")
+            if hk >= cutoff_hour:
+                by_hour[hk] = snap
+
+    return [by_hour[k] for k in sorted(by_hour.keys())]
+
+
+def compute_baseline(
+    snapshots: list[dict[str, Any]],
+    now_hkt: datetime,
+    baseline_days: int,
+) -> dict[str, Any]:
+    dates = sorted({s["hour"][:10] for s in snapshots if "hour" in s})
+    days_collected = len(dates)
+
+    # buckets[code]["weekday"|"weekend"][hour_str] = list[int]
+    buckets: dict[str, dict[str, dict[int, list[int]]]] = {
+        code: {
+            "weekday": {hr: [] for hr in range(24)},
+            "weekend": {hr: [] for hr in range(24)},
+        }
+        for code in ALL_CODES
+    }
+
+    for snap in snapshots:
+        hour_key = snap.get("hour", "")
+        if len(hour_key) < 13:
+            continue
+        try:
+            hr = int(hour_key[11:13])
+        except ValueError:
+            continue
+        day_type = "weekend" if snap.get("isOffday") else "weekday"
+        hosp_map = snap.get("h", {})
+        for code, vals in hosp_map.items():
+            if code not in buckets:
+                continue
+            p50 = vals.get("p50")
+            if isinstance(p50, (int, float)):
+                buckets[code][day_type][hr].append(int(p50))
+
+    hospitals_out: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
+    for code in ALL_CODES:
+        hospitals_out[code] = {"weekday": {}, "weekend": {}}
+        for day_type in ("weekday", "weekend"):
+            for hr in range(24):
+                samples = buckets[code][day_type][hr]
+                if samples:
+                    med = round(statistics.median(samples))
+                    avg = round(sum(samples) / len(samples), 1)
+                    hospitals_out[code][day_type][str(hr)] = {
+                        "med": med,
+                        "avg": avg,
+                        "n": len(samples),
+                    }
+
+    return {
+        "schemaVersion": 1,
+        "updatedAtHkt": now_hkt.strftime("%Y-%m-%d %H:%M:%S"),
+        "windowDays": baseline_days,
+        "snapshotCount": len(snapshots),
+        "daysCollected": days_collected,
+        "readyForComparison": days_collected >= 28,
+        "dateRange": {
+            "from": dates[0] if dates else None,
+            "to": dates[-1] if dates else None,
+        },
+        "hospitals": hospitals_out,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Collect HK A&E hourly waiting time snapshot")
+    parser.add_argument(
+        "--data-dir",
+        default="data",
+        help="Directory holding archive/, recent-7d.json, and baseline.json",
+    )
+    parser.add_argument(
+        "--baseline-days",
+        type=int,
+        default=90,
+        help="Rolling window size (in days) for baseline.json",
+    )
+    args = parser.parse_args()
+
+    data_dir = Path(args.data_dir)
+    archive_dir = data_dir / "archive"
+    now_hkt = datetime.now(HKT)
+
+    payload = fetch_ha_json()
+    snapshot = build_snapshot(payload, now_hkt)
+
+    # 1. Update monthly cold archive (retained indefinitely, deduplicated per HKT hour)
+    month_key = now_hkt.strftime("%Y-%m")
+    archive_path = archive_dir / f"{month_key}.json"
+    archive_doc = load_json(
+        archive_path,
+        {"schemaVersion": 1, "month": month_key, "snapshots": []},
+    )
+    by_hour = {s["hour"]: s for s in archive_doc.get("snapshots", []) if "hour" in s}
+    by_hour[snapshot["hour"]] = snapshot
+    archive_doc["month"] = month_key
+    archive_doc["updatedAtHkt"] = now_hkt.strftime("%Y-%m-%d %H:%M:%S")
+    archive_doc["snapshots"] = [by_hour[k] for k in sorted(by_hour.keys())]
+    save_json(archive_path, archive_doc)
+
+    # 2. Update rolling 7-day hot file (168 hours)
+    cutoff_7d = now_hkt - timedelta(hours=168)
+    recent_snaps = load_archive_snapshots(archive_dir, cutoff_7d)
+    recent_path = data_dir / "recent-7d.json"
+    recent_doc = {
+        "schemaVersion": 1,
+        "updatedAtHkt": now_hkt.strftime("%Y-%m-%d %H:%M:%S"),
+        "count": len(recent_snaps),
+        "hospitals": ALL_CODES,
+        "snapshots": recent_snaps,
+    }
+    save_json(recent_path, recent_doc)
+
+    # 3. Update rolling 90-day baseline file
+    cutoff_base = now_hkt - timedelta(days=max(1, args.baseline_days))
+    base_snaps = load_archive_snapshots(archive_dir, cutoff_base)
+    baseline_path = data_dir / "baseline.json"
+    baseline_doc = compute_baseline(base_snaps, now_hkt, args.baseline_days)
+    save_json(baseline_path, baseline_doc)
+
+    print(
+        f"Collected snapshot {snapshot['hour']} ({len(snapshot['h'])} hospitals, HA update: {snapshot['haUpdate']})"
+    )
+    print(f"  archive:  {archive_path} ({archive_path.stat().st_size} bytes, {len(archive_doc['snapshots'])} hrs)")
+    print(f"  recent7d: {recent_path} ({recent_path.stat().st_size} bytes, {len(recent_snaps)} hrs)")
+    print(
+        f"  baseline: {baseline_path} ({baseline_path.stat().st_size} bytes, "
+        f"days={baseline_doc['daysCollected']}, ready={baseline_doc['readyForComparison']})"
+    )
+
+
+if __name__ == "__main__":
+    main()
