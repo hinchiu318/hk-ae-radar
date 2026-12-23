@@ -58,7 +58,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=2" />
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261223b" />
+  <link rel="stylesheet" href="./styles.css?v=20261223c" />
 </head>
 <body>
   <div class="app-shell">
@@ -170,6 +170,19 @@
             </button>
             <button type="button" class="btn btn-ghost hidden" id="clearLocBtn">清除位置</button>
           </div>
+        </div>
+
+        <!-- 手動輸入香港地址／屋苑搜尋 -->
+        <div class="address-search-wrap" id="addressSearchWrap">
+          <div class="address-input-row">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input type="search" id="addressInput" class="address-input" placeholder="或直接輸入香港地址／屋苑／大廈（如：太古城、沙田第一城、皇后大道中 100 號）" autocomplete="off" aria-label="輸入香港地址或屋苑名稱" aria-autocomplete="list" aria-controls="addressSuggestions" />
+            <button type="button" class="btn btn-secondary btn-sm" id="addressSearchBtn">搜尋地址</button>
+          </div>
+          <div class="address-suggestions hidden" id="addressSuggestions" role="listbox"></div>
         </div>
 
         <!-- 熱門地區快選 -->
@@ -375,10 +388,10 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./vendor/leaflet/leaflet.js"></script>
-  <script src="./support-config.js?v=20261223b"></script>
-  <script src="./hospitals.js?v=20261223b"></script>
-  <script src="./history.js?v=20261223b"></script>
-  <script src="./map.js?v=20261223b"></script>
-  <script src="./app.js?v=20261223b"></script>
+  <script src="./support-config.js?v=20261223c"></script>
+  <script src="./hospitals.js?v=20261223c"></script>
+  <script src="./history.js?v=20261223c"></script>
+  <script src="./map.js?v=20261223c"></script>
+  <script src="./app.js?v=20261223c"></script>
 </body>
 </html>

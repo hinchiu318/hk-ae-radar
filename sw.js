@@ -9,16 +9,16 @@
  * - Same-origin static assets (CSS/JS/icons/vendor) use Stale-While-Revalidate.
  */
 
-const CACHE_NAME = "hk-ae-radar-v3";
+const CACHE_NAME = "hk-ae-radar-v4";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=20261223b",
-  "./app.js?v=20261223b",
-  "./history.js?v=20261223b",
-  "./hospitals.js?v=20261223b",
-  "./map.js?v=20261223b",
-  "./support-config.js?v=20261223b",
+  "./styles.css?v=20261223c",
+  "./app.js?v=20261223c",
+  "./history.js?v=20261223c",
+  "./hospitals.js?v=20261223c",
+  "./map.js?v=20261223c",
+  "./support-config.js?v=20261223c",
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -32,6 +32,7 @@ function shouldBypassCache(url) {
   const path = url.pathname.toLowerCase();
 
   if (host.includes("ha.org.hk")) return true;
+  if (host.includes("als.gov.hk")) return true;
   if (host.includes("raw.githubusercontent.com")) return true;
   if (host.includes("gc.zgo.at") || host.includes("goatcounter.com")) return true;
   if (host.includes("hkmapservice.gov.hk")) return true;

@@ -19,6 +19,7 @@
 
   const HA_AED_TC_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json";
   const HA_AED_EN_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-en.json";
+  const ALS_LOOKUP_URL = "https://www.als.gov.hk/lookup";
 
   const AUTO_REFRESH_SECONDS = 300; // 5 分鐘
   const STORAGE_KEYS = {
@@ -77,7 +78,16 @@
       colorOrange: "橙",
       colorRed: "紅",
       locationTitle: "📍 我喺邊區？",
-      locationDesc: "選擇你身處嘅地區或用 GPS 定位，即刻幫你對比「最近醫院」同「計埋車程整體最快睇到醫生」嘅選擇",
+      locationDesc: "選擇地區、輸入屋苑／街道地址或用 GPS 定位，即刻對比「最近醫院」同「計埋車程整體最快」",
+      addressPlaceholder: "或直接輸入香港地址／屋苑／大廈（如：太古城、沙田第一城、皇后大道中 100 號）",
+      addressSearchBtn: "搜尋地址",
+      addressSearching: "搜尋中...",
+      addressNotFound: "找不到相關香港地址，請嘗試輸入屋苑、大廈或街道名稱。",
+      addressError: "暫時未能連線至香港政府地址搜尋服務，請改用地區選擇。",
+      addressFooterNote: "資料來源：香港特區政府地址搜尋服務（座標僅於本機計算，不作追蹤）",
+      locStatusAddress: (name) =>
+        `<span>🏠 已定位地址：<strong>${name}</strong>（精確座標估算車程）</span>`,
+      toastAddressSet: (name) => `已定位至：${name}`,
       selectDistrictPlaceholder: "— 請選擇你身處地區 —",
       regionGroupHk: "香港島",
       regionGroupKln: "九龍",
@@ -296,7 +306,16 @@
       colorOrange: "Orange",
       colorRed: "Red",
       locationTitle: "📍 Where am I?",
-      locationDesc: "Choose your district or use GPS to compare the Nearest Hospital vs. Fastest Overall (Travel + Wait).",
+      locationDesc: "Choose your district, search an HK address/estate, or use GPS to compare Nearest vs. Fastest Overall (Travel + Wait).",
+      addressPlaceholder: "Or enter HK address, estate, or building (e.g. Taikoo Shing, Langham Place)",
+      addressSearchBtn: "Find",
+      addressSearching: "Searching...",
+      addressNotFound: "No matching HK address found. Try an estate, building, or street name.",
+      addressError: "Address lookup is temporarily unavailable. Please select a district instead.",
+      addressFooterNote: "Powered by HKSAR Address Lookup Service (coordinates stay on-device)",
+      locStatusAddress: (name) =>
+        `<span>🏠 Address: <strong>${name}</strong> (exact coordinate estimate)</span>`,
+      toastAddressSet: (name) => `Location set to: ${name}`,
       selectDistrictPlaceholder: "— Select your HK district —",
       regionGroupHk: "Hong Kong Island",
       regionGroupKln: "Kowloon",
@@ -559,6 +578,10 @@
     locationTitle: document.getElementById("locationTitle"),
     locationDesc: document.getElementById("locationDesc"),
     districtSelect: document.getElementById("districtSelect"),
+    addressSearchWrap: document.getElementById("addressSearchWrap"),
+    addressInput: document.getElementById("addressInput"),
+    addressSearchBtn: document.getElementById("addressSearchBtn"),
+    addressSuggestions: document.getElementById("addressSuggestions"),
     quickDistricts: document.getElementById("quickDistricts"),
     gpsBtn: document.getElementById("gpsBtn"),
     clearLocBtn: document.getElementById("clearLocBtn"),
@@ -651,6 +674,9 @@
 
   let timerHandle = null;
   let toastTimeout = null;
+  let addrDebounceTimer = null;
+  let addrAbortController = null;
+  let lastAddressResults = [];
   let deferredInstallPrompt = null;
   let isIosDevice = false;
 
@@ -880,6 +906,8 @@
 
     el.locationTitle.textContent = dict.locationTitle;
     el.locationDesc.textContent = dict.locationDesc;
+    if (el.addressInput) el.addressInput.placeholder = dict.addressPlaceholder;
+    if (el.addressSearchBtn) el.addressSearchBtn.textContent = dict.addressSearchBtn;
     el.gpsBtn.innerHTML = `<span>${escapeHtml(dict.gpsBtn)}</span>`;
     el.clearLocBtn.textContent = dict.clearLoc;
     el.recPlaceholderText.innerHTML = dict.recPlaceholderHtml;
@@ -1657,10 +1685,15 @@
     el.sortOptionDistance.textContent = dict.sortDistEnabled;
 
     const locDisplayName = isEn ? loc.nameEn || loc.name : loc.name;
+    if (el.addressInput && document.activeElement !== el.addressInput) {
+      el.addressInput.value = loc.type === "address" ? locDisplayName : "";
+    }
     el.locationStatus.classList.remove("hidden");
     el.locationStatus.innerHTML =
       loc.type === "gps"
         ? dict.locStatusGps(loc.lat.toFixed(4), loc.lng.toFixed(4))
+        : loc.type === "address"
+        ? dict.locStatusAddress(escapeHtml(locDisplayName))
         : dict.locStatusDistrict(escapeHtml(locDisplayName));
 
     const reachable = enriched.filter((h) => h.travel && !h.travel.ferryRequired);
@@ -2335,6 +2368,8 @@
 
     el.districtSelect.addEventListener("change", (e) => {
       const id = e.target.value;
+      hideAddressSuggestions();
+      if (el.addressInput) el.addressInput.value = "";
       if (!id) {
         state.userLocation = null;
         saveLocation(null);
@@ -2351,12 +2386,74 @@
     el.quickDistricts.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip-btn");
       if (!btn) return;
+      hideAddressSuggestions();
+      if (el.addressInput) el.addressInput.value = "";
       const id = btn.dataset.district;
       trackEvent(`event/district-select/${id}`, `Quick district ${id}`);
       setDistrictLocation(id);
       syncUrlParams();
       renderAll("near");
     });
+
+    if (el.addressInput && el.addressSearchBtn && el.addressSuggestions) {
+      el.addressInput.addEventListener("input", (e) => {
+        const val = (e.target.value || "").trim();
+        clearTimeout(addrDebounceTimer);
+        if (val.length < 2) {
+          hideAddressSuggestions();
+          return;
+        }
+        addrDebounceTimer = setTimeout(() => {
+          runAddressLookup(val, false);
+        }, 380);
+      });
+
+      el.addressInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          clearTimeout(addrDebounceTimer);
+          const val = (el.addressInput.value || "").trim();
+          if (val.length >= 2) runAddressLookup(val, true);
+        } else if (e.key === "Escape") {
+          hideAddressSuggestions();
+        }
+      });
+
+      el.addressSearchBtn.addEventListener("click", () => {
+        clearTimeout(addrDebounceTimer);
+        const val = (el.addressInput.value || "").trim();
+        if (val.length >= 2) runAddressLookup(val, true);
+      });
+
+      el.addressSuggestions.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-addr-idx]");
+        if (!btn) return;
+        const idx = parseInt(btn.getAttribute("data-addr-idx"), 10);
+        const picked = lastAddressResults[idx];
+        if (!picked) return;
+        state.userLocation = {
+          type: "address",
+          name: picked.nameZh,
+          nameEn: picked.nameEn,
+          region: picked.region,
+          lat: picked.lat,
+          lng: picked.lng,
+        };
+        saveLocation(state.userLocation);
+        syncUrlParams();
+        trackEvent("event/address-search", "Address search selected");
+        el.addressInput.value = state.lang === "en" ? picked.nameEn : picked.nameZh;
+        hideAddressSuggestions();
+        renderAll("near");
+        showToast(t().toastAddressSet(state.lang === "en" ? picked.nameEn : picked.nameZh));
+      });
+
+      document.addEventListener("click", (e) => {
+        if (el.addressSearchWrap && !el.addressSearchWrap.contains(e.target)) {
+          hideAddressSuggestions();
+        }
+      });
+    }
 
     el.topShareWhatsapp.addEventListener("click", () => {
       trackEvent("event/share-whatsapp-top", "Share WhatsApp (top)");
@@ -2453,6 +2550,8 @@
     el.clearLocBtn.addEventListener("click", () => {
       state.userLocation = null;
       saveLocation(null);
+      if (el.addressInput) el.addressInput.value = "";
+      hideAddressSuggestions();
       syncUrlParams();
       renderAll("all");
     });
@@ -2626,6 +2725,142 @@
         showToast(t().toastTel(tel));
       }
     });
+  }
+
+  function hideAddressSuggestions() {
+    if (!el.addressSuggestions) return;
+    el.addressSuggestions.classList.add("hidden");
+    el.addressSuggestions.innerHTML = "";
+  }
+
+  function parseAlsSuggestions(json, explicitSubmit) {
+    const rawList = Array.isArray(json?.SuggestedAddress) ? json.SuggestedAddress : [];
+    const seen = new Set();
+    const minScore = explicitSubmit ? 45 : 52;
+    const out = [];
+
+    for (const entry of rawList) {
+      const prem = entry?.Address?.PremisesAddress;
+      if (!prem) continue;
+      const score = parseFloat(entry?.ValidationInformation?.Score || "0");
+      if (Number.isFinite(score) && score < minScore) {
+        if (!(explicitSubmit && out.length === 0 && score >= 45)) continue;
+      }
+
+      const geoRaw = prem.GeospatialInformation;
+      const geo = Array.isArray(geoRaw) ? geoRaw[0] : geoRaw;
+      const lat = parseFloat(geo?.Latitude);
+      const lng = parseFloat(geo?.Longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+
+      const chi = prem.ChiPremisesAddress || {};
+      const eng = prem.EngPremisesAddress || {};
+      const chiBldg = (chi.BuildingName || "").trim();
+      const chiEstate = (chi.ChiEstate?.EstateName || "").trim();
+      const chiStreet = (chi.ChiStreet?.StreetName || "").trim();
+      const chiNo = (chi.ChiStreet?.BuildingNoFrom || "").trim();
+      const chiDistrict = (chi.ChiDistrict?.DcDistrict || "").trim();
+
+      const engBldg = (eng.BuildingName || "").trim();
+      const engEstate = (eng.EngEstate?.EstateName || "").trim();
+      const engStreet = (eng.EngStreet?.StreetName || "").trim();
+      const engNo = (eng.EngStreet?.BuildingNoFrom || "").trim();
+      const engDistrict = (eng.EngDistrict?.DcDistrict || "").trim();
+
+      const nameZh =
+        chiBldg ||
+        chiEstate ||
+        (chiStreet ? `${chiStreet}${chiNo ? ` ${chiNo} 號` : ""}` : "") ||
+        engBldg ||
+        engEstate;
+      const nameEn =
+        engBldg ||
+        engEstate ||
+        (engStreet ? `${engNo ? `${engNo} ` : ""}${engStreet}` : "") ||
+        nameZh;
+      if (!nameZh) continue;
+
+      const subPartsZh = [];
+      if (chiEstate && chiEstate !== nameZh) subPartsZh.push(chiEstate);
+      if (chiStreet) {
+        const st = `${chiStreet}${chiNo ? ` ${chiNo} 號` : ""}`;
+        if (st !== nameZh) subPartsZh.push(st);
+      }
+      if (chiDistrict) subPartsZh.push(chiDistrict);
+
+      const subPartsEn = [];
+      if (engEstate && engEstate !== nameEn) subPartsEn.push(engEstate);
+      if (engStreet) {
+        const st = `${engNo ? `${engNo} ` : ""}${engStreet}`;
+        if (st !== nameEn) subPartsEn.push(st);
+      }
+      if (engDistrict) subPartsEn.push(engDistrict);
+
+      const regCode = (eng.Region || "").toUpperCase();
+      const region = regCode === "HK" ? "hk" : regCode === "KLN" ? "kln" : "nt";
+      const dedupKey = `${nameZh}|${chiDistrict}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      out.push({
+        nameZh,
+        nameEn,
+        subZh: subPartsZh.join(" · "),
+        subEn: subPartsEn.join(" · "),
+        region,
+        lat,
+        lng,
+      });
+      if (out.length >= 5) break;
+    }
+
+    return out;
+  }
+
+  function runAddressLookup(rawQuery, explicitSubmit) {
+    if (!el.addressSuggestions) return;
+    const dict = t();
+    if (addrAbortController) {
+      addrAbortController.abort();
+    }
+    addrAbortController = new AbortController();
+
+    el.addressSuggestions.innerHTML = `<div class="address-status-msg">${escapeHtml(dict.addressSearching)}</div>`;
+    el.addressSuggestions.classList.remove("hidden");
+
+    const url = `${ALS_LOOKUP_URL}?q=${encodeURIComponent(rawQuery)}&n=6`;
+    fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: addrAbortController.signal,
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`ALS HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json) => {
+        const items = parseAlsSuggestions(json, explicitSubmit);
+        lastAddressResults = items;
+        if (items.length === 0) {
+          el.addressSuggestions.innerHTML = `<div class="address-status-msg">${escapeHtml(dict.addressNotFound)}</div>`;
+          return;
+        }
+        const isEn = state.lang === "en";
+        const rowsHtml = items
+          .map(
+            (item, idx) => `
+              <button type="button" class="address-item" role="option" data-addr-idx="${idx}">
+                <span class="address-item-title">${escapeHtml(isEn ? item.nameEn : item.nameZh)}</span>
+                <span class="address-item-sub">${escapeHtml(isEn ? item.subEn : item.subZh)}</span>
+              </button>
+            `
+          )
+          .join("");
+        el.addressSuggestions.innerHTML = `${rowsHtml}<div class="address-credit">${escapeHtml(dict.addressFooterNote)}</div>`;
+      })
+      .catch((err) => {
+        if (err && err.name === "AbortError") return;
+        el.addressSuggestions.innerHTML = `<div class="address-status-msg">${escapeHtml(dict.addressError)}</div>`;
+      });
   }
 
   function expandMap() {

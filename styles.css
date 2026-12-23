@@ -612,6 +612,105 @@ body {
   gap: 7px;
 }
 
+/* 手動輸入香港地址／屋苑搜尋 */
+.address-search-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.address-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.address-input-row .search-icon {
+  position: absolute;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.address-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px 8px 34px;
+  font-size: 0.875rem;
+  font-family: inherit;
+}
+
+.address-input:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.address-suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 35;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.address-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  padding: 10px 13px;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.address-item:hover,
+.address-item:focus-visible {
+  background: var(--primary-soft);
+  outline: none;
+}
+
+.address-item-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.address-item-sub {
+  font-size: 0.76rem;
+  color: var(--text-subtle);
+}
+
+.address-status-msg {
+  padding: 11px 13px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.address-credit {
+  padding: 6px 13px;
+  font-size: 0.7rem;
+  color: var(--text-subtle);
+  background: var(--surface-alt);
+}
+
 .quick-label {
   font-size: 0.8rem;
   color: var(--text-subtle);
