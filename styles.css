@@ -2489,3 +2489,471 @@ body {
     margin-left: auto;
   }
 }
+
+/* 頂部快速分享按鈕 */
+.top-share-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  border-radius: 999px;
+}
+
+/* 歷史走勢狀態條 & 對比標籤 */
+.history-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.hist-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text);
+}
+
+.hist-bar-sub {
+  font-size: 0.76rem;
+  color: var(--text-subtle);
+}
+
+.hist-comp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hist-comp-pill.is-quiet {
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid var(--green-border);
+}
+
+.hist-comp-pill.is-busy {
+  background: var(--red-soft);
+  color: var(--red);
+  border: 1px solid var(--red-border);
+}
+
+.hist-comp-pill.is-normal {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+}
+
+.hist-comp-pill.is-collecting {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid rgba(2, 132, 199, 0.3);
+}
+
+/* 釘選常看醫院 */
+.pin-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-subtle);
+  font-size: 0.92rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pin-btn:hover {
+  border-color: var(--yellow-bright);
+  color: var(--yellow);
+  transform: scale(1.06);
+}
+
+.pin-btn.is-pinned {
+  background: var(--yellow-soft);
+  border-color: var(--yellow-border);
+  color: #d97706;
+}
+
+[data-theme="dark"] .pin-btn.is-pinned {
+  color: #facc15;
+}
+
+.hospital-card.is-pinned {
+  border-color: var(--yellow-border);
+  box-shadow: 0 4px 16px rgba(234, 179, 8, 0.12);
+}
+
+/* 卡片內迷你走勢線 */
+.wait-comp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+.card-spark-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.card-spark-row:hover {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+}
+
+.spark-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 62px;
+  flex-shrink: 0;
+}
+
+.trend-dir {
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.trend-dir.is-up {
+  color: var(--red);
+}
+
+.trend-dir.is-down {
+  color: var(--green);
+}
+
+.trend-dir.is-flat {
+  color: var(--text-subtle);
+}
+
+.spark-meta small {
+  font-size: 0.68rem;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.spark-graphic {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 28px;
+}
+
+.spark-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.spark-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spark-area {
+  opacity: 0.14;
+}
+
+.spark-green .spark-line { stroke: var(--green-bright); }
+.spark-green .spark-area,
+.spark-green .spark-dot { fill: var(--green-bright); }
+
+.spark-yellow .spark-line { stroke: var(--yellow-bright); }
+.spark-yellow .spark-area,
+.spark-yellow .spark-dot { fill: var(--yellow-bright); }
+
+.spark-orange .spark-line { stroke: var(--orange-bright); }
+.spark-orange .spark-area,
+.spark-orange .spark-dot { fill: var(--orange-bright); }
+
+.spark-red .spark-line { stroke: var(--red-bright); }
+.spark-red .spark-area,
+.spark-red .spark-dot { fill: var(--red-bright); }
+
+.spark-cta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 歷史走勢彈窗 */
+.modal-card-wide {
+  max-width: 760px;
+}
+
+.hist-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hist-kpi {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.hist-kpi span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-subtle);
+}
+
+.hist-kpi strong {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.hist-kpi.is-min strong {
+  color: var(--green);
+}
+
+.hist-kpi.is-max strong {
+  color: var(--red);
+}
+
+.hist-hover-bar {
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  color: var(--text);
+  font-size: 0.82rem;
+  min-height: 34px;
+}
+
+.hist-readout-val {
+  color: var(--primary);
+}
+
+.hist-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-alt);
+  padding: 8px;
+}
+
+.hist-chart-svg {
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+  display: block;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.band-green { fill: rgba(16, 185, 129, 0.1); }
+.band-yellow { fill: rgba(234, 179, 8, 0.1); }
+.band-orange { fill: rgba(249, 115, 22, 0.11); }
+.band-red { fill: rgba(239, 68, 68, 0.09); }
+
+.hist-grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.hist-axis-text {
+  fill: var(--text-subtle);
+  font-size: 11px;
+  font-family: inherit;
+}
+
+.hist-area-fill {
+  fill: var(--primary);
+  opacity: 0.12;
+}
+
+.hist-main-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hist-baseline-line {
+  fill: none;
+  stroke: var(--text-subtle);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  opacity: 0.85;
+}
+
+.hist-point-dot {
+  fill: var(--primary);
+  opacity: 0.72;
+}
+
+.hist-crosshair {
+  stroke: var(--text);
+  stroke-opacity: 0.35;
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+}
+
+.hist-active-dot {
+  fill: var(--primary);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.hist-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.hist-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hist-leg-line {
+  display: inline-block;
+  width: 18px;
+  height: 2.5px;
+  background: var(--primary);
+  border-radius: 2px;
+}
+
+.hist-leg-dash {
+  display: inline-block;
+  width: 18px;
+  border-top: 2px dashed var(--text-subtle);
+}
+
+/* 24 小時熱力圖（滿 28 日解鎖） */
+.hist-heatmap-wrap {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hist-hm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+
+.hist-hm-info {
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.hist-hm-scroll {
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hist-hm-hours,
+.hist-hm-row {
+  display: grid;
+  grid-template-columns: 56px minmax(480px, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.hist-hm-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hist-hm-cells {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.hist-hm-hours .hist-hm-cells span {
+  font-size: 0.66rem;
+  color: var(--text-subtle);
+  text-align: center;
+}
+
+.hist-hm-cell {
+  height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.hist-hm-cell.hm-empty { background: var(--border); opacity: 0.4; }
+.hist-hm-cell.hm-green { background: var(--green-bright); opacity: 0.82; }
+.hist-hm-cell.hm-yellow { background: var(--yellow-bright); opacity: 0.86; }
+.hist-hm-cell.hm-orange { background: var(--orange-bright); opacity: 0.88; }
+.hist-hm-cell.hm-red { background: var(--red-bright); opacity: 0.9; }
+
+.hist-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .top-share-actions {
+    margin-left: 0;
+  }
+  .hist-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

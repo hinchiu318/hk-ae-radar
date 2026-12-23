@@ -2,21 +2,23 @@
  * HK A&E Waiting Time Radar — Service Worker
  *
  * Caching policy:
- * - Medical live data (HA Open Data, /api/*), analytics (GoatCounter), and map tiles
- *   ALWAYS bypass the cache so users never receive stale waiting times.
+ * - Medical live data (HA Open Data, /api/*), historical JSON (raw.githubusercontent.com),
+ *   analytics (GoatCounter), and map tiles ALWAYS bypass the cache so users never receive
+ *   stale waiting times.
  * - Page navigations use Network-First with cached app-shell fallback.
  * - Same-origin static assets (CSS/JS/icons/vendor) use Stale-While-Revalidate.
  */
 
-const CACHE_NAME = "hk-ae-radar-v1";
+const CACHE_NAME = "hk-ae-radar-v2";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css",
-  "./app.js",
-  "./hospitals.js",
-  "./map.js",
-  "./support-config.js",
+  "./styles.css?v=20261223",
+  "./app.js?v=20261223",
+  "./history.js?v=20261223",
+  "./hospitals.js?v=20261223",
+  "./map.js?v=20261223",
+  "./support-config.js?v=20261223",
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -30,6 +32,7 @@ function shouldBypassCache(url) {
   const path = url.pathname.toLowerCase();
 
   if (host.includes("ha.org.hk")) return true;
+  if (host.includes("raw.githubusercontent.com")) return true;
   if (host.includes("gc.zgo.at") || host.includes("goatcounter.com")) return true;
   if (host.includes("hkmapservice.gov.hk")) return true;
   if (path.endsWith("/api/aedwt") || path.endsWith("/api/health") || path.includes("/api/")) {
@@ -77,7 +80,7 @@ self.addEventListener("fetch", (event) => {
 
   if (url.protocol !== "http:" && url.protocol !== "https:") return;
 
-  // Never cache live HA waiting times, API endpoints, analytics, or map tiles
+  // Never cache live HA waiting times, history JSON, API endpoints, analytics, or map tiles
   if (shouldBypassCache(url)) {
     return;
   }

@@ -28,6 +28,7 @@
     REGION: "hk_ae_radar_region",
     VISITS: "hk_ae_radar_visits",
     PWA_DISMISSED: "hk_ae_radar_pwa_dismissed",
+    PINNED: "hk_ae_radar_pinned",
   };
   const SESSION_VISIT_KEY = "hk_ae_radar_visit_counted";
   const DEFAULT_CANONICAL_URL = "https://hinchiu318.github.io/hk-ae-radar/";
@@ -189,6 +190,31 @@
       pwaDescIos: "點按 Safari 底部「分享」圖示，再選「加入主畫面」即可一按即開。",
       pwaBtnInstall: "加入主畫面",
       pwaBtnGotIt: "知道了",
+      topShareWa: "WhatsApp 分享",
+      topShareCopy: "複製概況",
+      pinTitleAdd: "釘選置頂",
+      pinTitleRemove: "取消釘選",
+      pinnedToastAdd: (name) => `已釘選 ${name} 到列表最頂`,
+      pinnedToastRemove: (name) => `已取消釘選 ${name}`,
+      histDirUp: "↗ 上升中",
+      histDirDown: "↘ 回落中",
+      histDirFlat: "→ 平穩",
+      histSparkLabel: "走勢",
+      histViewBtn: "詳細",
+      histModalTitle: (name) => `📈 ${name} · 輪候走勢`,
+      histModalSub: (n) => `已紀錄過去 ${n} 小時真實數據（源自醫管局官方 Open Data）`,
+      histModalNote: "數據每小時自動保存於公開資料分支；僅供非緊急參考，危殆病人優先。",
+      histCollectingBar: (hrs, days, target) =>
+        `<span>📈 已自動記錄 <strong>${hrs}</strong> 小時真實走勢（點擊各院卡片「走勢」看曲線）</span><span class="hist-comp-pill is-collecting">基準線累積 ${days}/${target} 日</span>`,
+      histCityQuiet: (h) => `今日呢個鐘全港整體比平時靜約 ${h} 小時`,
+      histCityBusy: (h) => `今日呢個鐘全港整體比平時忙約 ${h} 小時`,
+      histCityNormal: "今日呢個鐘全港整體輪候與平時相若",
+      histCitySub: (n, hr, isWe) =>
+        `對照 ${isWe ? "週末／假期" : "平日"} ${String(hr).padStart(2, "0")}:00 中位數（${n} 間醫院）`,
+      histQuieterBy: (h) => `比平時靜 ${h} 小時`,
+      histBusierBy: (h) => `比平時忙 ${h} 小時`,
+      histSameAsUsual: "與平時相若",
+      swUpdatedToast: "已更新至最新版本，正在重新載入...",
       supportSetupHint: "🛠️ 尚未填入個人收款資料（預覽模式）：只需編輯 static/support-config.js 填入你嘅 PayMe、FPS 或 Buy Me a Coffee 連結／QR Code 圖片路徑，就會自動顯示正式收款方式！",
       supportPaymeTitle: "PayMe（香港用戶最方便）",
       supportPaymeDesc: "透過 PayMe PayLink 或掃描 QR Code 隨心打賞",
@@ -371,6 +397,31 @@
       pwaDescIos: "Tap Safari's Share icon, then choose \"Add to Home Screen\" for one-tap access.",
       pwaBtnInstall: "Add to Home Screen",
       pwaBtnGotIt: "Got it",
+      topShareWa: "Share",
+      topShareCopy: "Copy Summary",
+      pinTitleAdd: "Pin to top",
+      pinTitleRemove: "Unpin",
+      pinnedToastAdd: (name) => `Pinned ${name} to the top`,
+      pinnedToastRemove: (name) => `Unpinned ${name}`,
+      histDirUp: "↗ Rising",
+      histDirDown: "↘ Easing",
+      histDirFlat: "→ Steady",
+      histSparkLabel: "Trend",
+      histViewBtn: "Chart",
+      histModalTitle: (name) => `📈 ${name} · Wait Trend`,
+      histModalSub: (n) => `${n} hourly snapshots recorded (Hospital Authority Open Data)`,
+      histModalNote: "Snapshots are archived hourly in a public data branch. Reference only; critical cases take priority.",
+      histCollectingBar: (hrs, days, target) =>
+        `<span>📈 Live history active: <strong>${hrs}</strong> hourly snapshots (tap any card's Trend to open chart)</span><span class="hist-comp-pill is-collecting">Baseline ${days}/${target}d</span>`,
+      histCityQuiet: (h) => `Citywide A&E is ~${h} hr quieter than usual right now`,
+      histCityBusy: (h) => `Citywide A&E is ~${h} hr busier than usual right now`,
+      histCityNormal: "Citywide A&E waits are close to usual right now",
+      histCitySub: (n, hr, isWe) =>
+        `vs ${isWe ? "weekend/holiday" : "weekday"} ${String(hr).padStart(2, "0")}:00 median (${n} hospitals)`,
+      histQuieterBy: (h) => `${h}h quieter than usual`,
+      histBusierBy: (h) => `${h}h busier than usual`,
+      histSameAsUsual: "Close to usual",
+      swUpdatedToast: "New version available — reloading...",
       supportSetupHint: "🛠️ Setup preview mode: Edit static/support-config.js with your PayMe link/QR, FPS ID/QR, or Buy Me a Coffee URL to go live!",
       supportPaymeTitle: "PayMe (HSBC Hong Kong)",
       supportPaymeDesc: "Send a quick voluntary tip via PayLink or QR code",
@@ -426,6 +477,7 @@
     search: "",
     sortBy: "wait",
     userLocation: loadSavedLocation(),
+    pinnedCodes: loadPinnedCodes(),
     nearestCode: null,
     fastestCode: null,
     mapCollapsed: false,
@@ -433,8 +485,10 @@
     countdown: AUTO_REFRESH_SECONDS,
     theme: loadSavedTheme(),
     latestShareText: "",
+    topShareText: "",
     openSupportOnLoad: false,
     forcePwaPrompt: false,
+    activeHistoryCode: null,
   };
 
   const el = {
@@ -457,6 +511,12 @@
     officialTimePrefix: document.getElementById("officialTimePrefix"),
     officialUpdateTime: document.getElementById("officialUpdateTime"),
     localFetchTime: document.getElementById("localFetchTime"),
+    topShareActions: document.getElementById("topShareActions"),
+    topShareWhatsapp: document.getElementById("topShareWhatsapp"),
+    topShareWaLabel: document.getElementById("topShareWaLabel"),
+    topShareCopy: document.getElementById("topShareCopy"),
+    topShareCopyLabel: document.getElementById("topShareCopyLabel"),
+    historyStatusBar: document.getElementById("historyStatusBar"),
     staleBanner: document.getElementById("staleBanner"),
 
     kpiFastestLabel: document.getElementById("kpiFastestLabel"),
@@ -550,6 +610,12 @@
     supportModalBody: document.getElementById("supportModalBody"),
     supportModalNote: document.getElementById("supportModalNote"),
     closeSupportModal: document.getElementById("closeSupportModal"),
+    historyModal: document.getElementById("historyModal"),
+    historyModalTitle: document.getElementById("historyModalTitle"),
+    historyModalSub: document.getElementById("historyModalSub"),
+    historyModalBody: document.getElementById("historyModalBody"),
+    historyModalNote: document.getElementById("historyModalNote"),
+    closeHistoryModal: document.getElementById("closeHistoryModal"),
     disclaimerFooter: document.getElementById("disclaimerFooter"),
     pwaInstallBanner: document.getElementById("pwaInstallBanner"),
     pwaInstallTitle: document.getElementById("pwaInstallTitle"),
@@ -629,6 +695,44 @@
       return "dark";
     }
     return "light";
+  }
+
+  function loadPinnedCodes() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.PINNED);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((c) => typeof c === "string") : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function savePinnedCodes(codes) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PINNED, JSON.stringify(codes));
+    } catch (_e) {
+      // ignore storage errors
+    }
+  }
+
+  function syncUrlParams() {
+    try {
+      const url = new URL(window.location.href);
+      if (state.userLocation && state.userLocation.type === "district" && state.userLocation.id) {
+        url.searchParams.set("district", state.userLocation.id);
+      } else {
+        url.searchParams.delete("district");
+      }
+      if (state.lang === "en") {
+        url.searchParams.set("lang", "en");
+      } else {
+        url.searchParams.delete("lang");
+      }
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch (_e) {
+      // ignore history errors
+    }
   }
 
   function loadSavedLocation() {
@@ -759,6 +863,9 @@
     el.shareCardLabel.textContent = dict.shareCardLabel;
     el.shareWhatsappLabel.textContent = dict.shareWhatsappLabel;
     el.shareCopyLabel.textContent = dict.shareCopyLabel;
+    el.topShareWaLabel.textContent = dict.topShareWa;
+    el.topShareCopyLabel.textContent = dict.topShareCopy;
+    el.historyModalNote.textContent = dict.histModalNote;
     el.contextualTipText.textContent = dict.contextualTipText;
     updatePwaBannerCopy();
 
@@ -976,14 +1083,47 @@
     document.body.style.overflow = "";
   }
 
+  function openHistoryModal(code) {
+    if (!window.HKRadarHistory) return;
+    const hospital = state.hospitals.find((h) => h.code === code);
+    if (!hospital) return;
+    const dict = t();
+    state.activeHistoryCode = code;
+    const hState = window.HKRadarHistory.getState();
+    const trend = window.HKRadarHistory.getHospitalTrend(code, hospital.t45p50Minutes);
+    const snapCount = trend ? trend.points.length : hState.snapshotCount || 0;
+    el.historyModalTitle.textContent = dict.histModalTitle(hospPrimaryName(hospital));
+    el.historyModalSub.textContent = dict.histModalSub(snapCount);
+    el.historyModalNote.textContent = dict.histModalNote;
+    window.HKRadarHistory.renderTrendModalBody(hospital, el.historyModalBody, {
+      lang: state.lang,
+      currentWaitMinutes: hospital.t45p50Minutes,
+      escapeHtml,
+      formatDuration,
+    });
+    el.historyModal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    el.closeHistoryModal.focus();
+  }
+
+  function closeHistoryModal() {
+    state.activeHistoryCode = null;
+    el.historyModal.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
   function setLanguage(lang) {
     state.lang = lang === "en" ? "en" : "zh";
     localStorage.setItem(STORAGE_KEYS.LANG, state.lang);
+    syncUrlParams();
     applyStaticLanguage();
     if (state.hospitals.length > 0) {
       renderAll();
     } else if (state.error) {
       renderError();
+    }
+    if (state.activeHistoryCode && !el.historyModal.classList.contains("hidden")) {
+      openHistoryModal(state.activeHistoryCode);
     }
   }
 
@@ -1188,6 +1328,11 @@
       state.countdown = AUTO_REFRESH_SECONDS;
       el.countdownText.textContent = formatCountdown(state.countdown);
       renderAll();
+      if (forceRefresh && window.HKRadarHistory) {
+        window.HKRadarHistory.load(true).then(() => {
+          if (state.hospitals.length > 0) renderAll();
+        });
+      }
     } catch (err) {
       state.error = err.message || "Network error";
       renderError();
@@ -1247,6 +1392,68 @@
       return h[`${fieldBase}En`] || h[fieldBase] || "--";
     }
     return h[fieldBase] || h[`${fieldBase}En`] || "--";
+  }
+
+  function buildCitywideSharePayload(enriched, recLine = "") {
+    const dict = t();
+    const valid = enriched.filter((h) => h.t45p50Minutes != null);
+    if (valid.length === 0) return null;
+    const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+    const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
+    const fastestList = valid.filter((h) => h.t45p50Minutes === minWait);
+    const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
+    const minWaitStr = hospWaitText(fastestList[0], "t45p50");
+    const maxWaitStr = hospWaitText(slowestList[0], "t45p50");
+    const minHospNames = fastestList.slice(0, 2).map(hospShortDisplay).join(" / ");
+    const maxHospNames = slowestList.slice(0, 2).map(hospShortDisplay).join(" / ");
+    const summary = dict.shareSummary(minWaitStr, minHospNames, maxWaitStr, maxHospNames);
+    const shareText = dict.shareTextFull(summary, recLine, getCanonicalUrl());
+    return { summary, shareText };
+  }
+
+  function renderHistoryStatusBar(enriched) {
+    if (!el.historyStatusBar || !window.HKRadarHistory) return;
+    const dict = t();
+    const sum = window.HKRadarHistory.getCitywideSummary(enriched);
+    if (!sum || (!sum.ready && sum.snapshotCount < 2)) {
+      el.historyStatusBar.classList.add("hidden");
+      return;
+    }
+
+    if (sum.ready) {
+      const absH = window.HKRadarHistory.formatHoursNum(Math.abs(sum.avgDiffMin));
+      let cls = "is-normal";
+      let msg = dict.histCityNormal;
+      let pill = "≈ 0h";
+      if (sum.avgDiffMin <= -20) {
+        cls = "is-quiet";
+        msg = dict.histCityQuiet(absH);
+        pill = `↓ ${absH}h`;
+      } else if (sum.avgDiffMin >= 20) {
+        cls = "is-busy";
+        msg = dict.histCityBusy(absH);
+        pill = `↑ ${absH}h`;
+      }
+      const sub = dict.histCitySub(sum.comparedCount, sum.hktHour, sum.dayType === "weekend");
+      const demoTag = sum.isDemo
+        ? `<span class="hist-comp-pill is-collecting">${state.lang === "en" ? "Preview" : "預覽"}</span>`
+        : "";
+      el.historyStatusBar.innerHTML = `
+        <div class="hist-bar-left">
+          <span class="hist-comp-pill ${cls}">${escapeHtml(pill)}</span>
+          <strong>${escapeHtml(msg)}</strong>
+          ${demoTag}
+        </div>
+        <span class="hist-bar-sub">${escapeHtml(sub)}</span>
+      `;
+    } else {
+      el.historyStatusBar.innerHTML = dict.histCollectingBar(
+        sum.snapshotCount,
+        sum.daysCollected,
+        sum.targetDays
+      );
+    }
+    el.historyStatusBar.classList.remove("hidden");
   }
 
   function renderStatusHeader(enriched) {
@@ -1318,6 +1525,17 @@
     const activeAny = new Set([...activeT1, ...activeT2].map((h) => h.code));
     el.kpiResusCount.textContent = dict.resusCount(activeAny.size);
     el.kpiResusSub.textContent = dict.resusSub(activeT1.length, activeT2.length);
+
+    const topPayload = buildCitywideSharePayload(enriched);
+    if (topPayload && el.topShareActions) {
+      state.topShareText = topPayload.shareText;
+      el.topShareWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(topPayload.shareText)}`;
+      el.topShareActions.classList.remove("hidden");
+    } else if (el.topShareActions) {
+      el.topShareActions.classList.add("hidden");
+    }
+
+    renderHistoryStatusBar(enriched);
 
     el.countAll.textContent = enriched.length;
     el.countHk.textContent = enriched.filter((h) => h.region === "hk").length;
@@ -1492,32 +1710,19 @@
 
   function renderPostRecStrip(enriched, fastestTotal, fastestTotalStr, locDisplayName) {
     const dict = t();
-    const valid = enriched.filter((h) => h.t45p50Minutes != null);
-    if (valid.length === 0) {
-      el.postRecStrip.classList.add("hidden");
-      return;
-    }
-
-    const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
-    const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
-    const fastestList = valid.filter((h) => h.t45p50Minutes === minWait);
-    const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
-
-    const minWaitStr = hospWaitText(fastestList[0], "t45p50");
-    const maxWaitStr = hospWaitText(slowestList[0], "t45p50");
-    const minHospNames = fastestList.slice(0, 2).map(hospShortDisplay).join(" / ");
-    const maxHospNames = slowestList.slice(0, 2).map(hospShortDisplay).join(" / ");
-
-    const summary = dict.shareSummary(minWaitStr, minHospNames, maxWaitStr, maxHospNames);
     const recLine =
       fastestTotal && fastestTotalStr && fastestTotalStr !== "--" && locDisplayName
         ? dict.shareRecLine(locDisplayName, hospShortDisplay(fastestTotal), fastestTotalStr)
         : "";
-    const shareText = dict.shareTextFull(summary, recLine, getCanonicalUrl());
+    const payload = buildCitywideSharePayload(enriched, recLine);
+    if (!payload) {
+      el.postRecStrip.classList.add("hidden");
+      return;
+    }
 
-    state.latestShareText = shareText;
-    el.shareSummaryText.textContent = summary;
-    el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    state.latestShareText = payload.shareText;
+    el.shareSummaryText.textContent = payload.summary;
+    el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(payload.shareText)}`;
 
     const cfg = window.HKRadarSupportConfig || { enabled: false };
     if (cfg.enabled) {
@@ -1635,7 +1840,11 @@
       return true;
     });
 
+    const pinnedSet = new Set(state.pinnedCodes);
     const sorted = [...filtered].sort((a, b) => {
+      const aPin = pinnedSet.has(a.code) ? 0 : 1;
+      const bPin = pinnedSet.has(b.code) ? 0 : 1;
+      if (aPin !== bPin) return aPin - bPin;
       if (state.sortBy === "distance" && a.travel && b.travel) {
         return a.travel.distanceKm - b.travel.distanceKm;
       }
@@ -1755,12 +1964,53 @@
           `;
         }
 
+        const isPinned = state.pinnedCodes.includes(h.code);
+        const trend = window.HKRadarHistory
+          ? window.HKRadarHistory.getHospitalTrend(h.code, h.t45p50Minutes)
+          : null;
+
+        let compBadgeHtml = "";
+        if (trend && trend.comparison) {
+          const absH = window.HKRadarHistory.formatHoursNum(Math.abs(trend.diffMin));
+          if (trend.comparison === "quieter") {
+            compBadgeHtml = `<span class="hist-comp-pill is-quiet">↓ ${escapeHtml(dict.histQuieterBy(absH))}</span>`;
+          } else if (trend.comparison === "busier") {
+            compBadgeHtml = `<span class="hist-comp-pill is-busy">↑ ${escapeHtml(dict.histBusierBy(absH))}</span>`;
+          } else {
+            compBadgeHtml = `<span class="hist-comp-pill is-normal">${escapeHtml(dict.histSameAsUsual)}</span>`;
+          }
+        }
+
+        let sparkRowHtml = "";
+        if (trend && trend.points.length >= 2) {
+          const dirLabel =
+            trend.direction === "up"
+              ? dict.histDirUp
+              : trend.direction === "down"
+              ? dict.histDirDown
+              : dict.histDirFlat;
+          const minH = window.HKRadarHistory.formatHoursNum(trend.minMin);
+          const maxH = window.HKRadarHistory.formatHoursNum(trend.maxMin);
+          const sparkSvg = window.HKRadarHistory.buildSparklineSvg(trend.points, status.key);
+          sparkRowHtml = `
+            <button type="button" class="card-spark-row" data-open-history="${escapeHtml(h.code)}" aria-label="${escapeHtml(hospPrimaryName(h))} ${escapeHtml(dict.histSparkLabel)}">
+              <div class="spark-meta">
+                <span class="trend-dir is-${trend.direction}">${escapeHtml(dirLabel)}</span>
+                <small>${escapeHtml(minH)}–${escapeHtml(maxH)}h</small>
+              </div>
+              <div class="spark-graphic">${sparkSvg}</div>
+              <span class="spark-cta">${escapeHtml(dict.histViewBtn)} ›</span>
+            </button>
+          `;
+        }
+
         return `
-          <article class="hospital-card status-${status.key}" data-code="${escapeHtml(h.code)}">
+          <article class="hospital-card status-${status.key}${isPinned ? " is-pinned" : ""}" data-code="${escapeHtml(h.code)}">
             <div class="card-accent"></div>
             <div class="card-body">
               <div class="card-top">
                 <div class="rank-and-region">
+                  <button type="button" class="pin-btn ${isPinned ? "is-pinned" : ""}" data-pin-hosp="${escapeHtml(h.code)}" aria-pressed="${isPinned}" title="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}" aria-label="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}">${isPinned ? "★" : "☆"}</button>
                   <span class="rank-badge">#${index + 1}</span>
                   <span class="region-tag">${escapeHtml(regionLabel)} · ${escapeHtml(districtLabel)}</span>
                 </div>
@@ -1794,6 +2044,9 @@
               <div class="wait-meter" aria-hidden="true">
                 <div class="wait-meter-fill status-${status.key}" style="width: ${pct}%"></div>
               </div>
+
+              ${compBadgeHtml ? `<div class="wait-comp-row">${compBadgeHtml}</div>` : ""}
+              ${sparkRowHtml}
 
               <div class="triage-mini-grid">
                 <div class="triage-cell">
@@ -1966,10 +2219,12 @@
       if (!id) {
         state.userLocation = null;
         saveLocation(null);
+        syncUrlParams();
         renderAll("all");
       } else {
         trackEvent(`event/district-select/${id}`, `Select district ${id}`);
         setDistrictLocation(id);
+        syncUrlParams();
         renderAll("near");
       }
     });
@@ -1980,7 +2235,25 @@
       const id = btn.dataset.district;
       trackEvent(`event/district-select/${id}`, `Quick district ${id}`);
       setDistrictLocation(id);
+      syncUrlParams();
       renderAll("near");
+    });
+
+    el.topShareWhatsapp.addEventListener("click", () => {
+      trackEvent("event/share-whatsapp-top", "Share WhatsApp (top)");
+    });
+
+    el.topShareCopy.addEventListener("click", () => {
+      trackEvent("event/share-copy-top", "Share Copy Summary (top)");
+      const text = state.topShareText || getCanonicalUrl();
+      if (navigator.clipboard && text) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast(t().toastCopiedShare),
+          () => showToast(getCanonicalUrl())
+        );
+      } else {
+        showToast(getCanonicalUrl());
+      }
     });
 
     el.shareWhatsappBtn.addEventListener("click", () => {
@@ -2044,6 +2317,7 @@
             lng: pos.coords.longitude,
           };
           saveLocation(state.userLocation);
+          syncUrlParams();
           renderAll("near");
           showToast(t().toastGpsOk);
         },
@@ -2060,6 +2334,7 @@
     el.clearLocBtn.addEventListener("click", () => {
       state.userLocation = null;
       saveLocation(null);
+      syncUrlParams();
       renderAll("all");
     });
 
@@ -2168,13 +2443,48 @@
       localStorage.setItem(STORAGE_KEYS.PWA_DISMISSED, "1");
       el.pwaInstallBanner.classList.add("hidden");
     });
+    el.closeHistoryModal.addEventListener("click", closeHistoryModal);
+    el.historyModal.addEventListener("click", (e) => {
+      if (e.target === el.historyModal) closeHistoryModal();
+    });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !el.supportModal.classList.contains("hidden")) {
         closeSupportModal();
       }
+      if (e.key === "Escape" && !el.historyModal.classList.contains("hidden")) {
+        closeHistoryModal();
+      }
     });
 
     el.hospitalGrid.addEventListener("click", (e) => {
+      const pinBtn = e.target.closest("[data-pin-hosp]");
+      if (pinBtn) {
+        const code = pinBtn.getAttribute("data-pin-hosp");
+        const hosp = state.hospitals.find((h) => h.code === code);
+        const idx = state.pinnedCodes.indexOf(code);
+        if (idx >= 0) {
+          state.pinnedCodes.splice(idx, 1);
+          savePinnedCodes(state.pinnedCodes);
+          trackEvent(`event/pin-hospital/${code}`, `Unpin ${code}`);
+          showToast(t().pinnedToastRemove(hosp ? hospPrimaryName(hosp) : code));
+        } else {
+          state.pinnedCodes.push(code);
+          savePinnedCodes(state.pinnedCodes);
+          trackEvent(`event/pin-hospital/${code}`, `Pin ${code}`);
+          showToast(t().pinnedToastAdd(hosp ? hospPrimaryName(hosp) : code));
+        }
+        renderHospitalGrid(enrichHospitals());
+        return;
+      }
+
+      const histBtn = e.target.closest("[data-open-history]");
+      if (histBtn) {
+        const code = histBtn.getAttribute("data-open-history");
+        trackEvent(`event/history-open/${code}`, `Open trend chart ${code}`);
+        openHistoryModal(code);
+        return;
+      }
+
       const focusBtn = e.target.closest("[data-focus-map]");
       if (focusBtn) {
         const code = focusBtn.getAttribute("data-focus-map");
@@ -2281,6 +2591,14 @@
 
   function initPwa() {
     if ("serviceWorker" in navigator) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || reloading) return;
+        reloading = true;
+        showToast(t().swUpdatedToast);
+        setTimeout(() => window.location.reload(), 650);
+      });
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("./sw.js").catch(() => {
           // ignore SW registration failure in restricted environments
@@ -2340,6 +2658,15 @@
     }
     startCountdown();
     fetchWaitTimes(false);
+    if (window.HKRadarHistory) {
+      window.HKRadarHistory.load(false).then(() => {
+        if (state.hospitals.length > 0) {
+          const enriched = enrichHospitals();
+          renderHistoryStatusBar(enriched);
+          renderHospitalGrid(enriched);
+        }
+      });
+    }
   }
 
   init();
