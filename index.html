@@ -58,7 +58,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=2" />
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261223" />
+  <link rel="stylesheet" href="./styles.css?v=20261223b" />
 </head>
 <body>
   <div class="app-shell">
@@ -71,7 +71,7 @@
           </div>
           <div class="brand-text">
             <h1 id="brandTitle">全港急症室實時輪候雷達</h1>
-            <p class="brand-sub" id="brandSub">HK A&amp;E Waiting Time Radar · 醫管局官方 Open Data · 零廣告</p>
+            <p class="brand-sub" id="brandSub">HK A&amp;E Waiting Time Radar · 醫管局官方 Open Data（每 15 分鐘更新）· 零廣告</p>
           </div>
         </div>
 
@@ -109,9 +109,9 @@
       <section class="status-strip card" aria-label="官方更新時間與全港概況">
         <div class="status-meta">
           <div class="official-time-row">
-            <span class="source-badge" id="sourceBadge">官方即時數據</span>
+            <span class="source-badge" id="sourceBadge">醫管局每 15 分鐘更新</span>
             <span class="official-time">
-              <span id="officialTimePrefix">醫管局最後更新：</span><strong id="officialUpdateTime">載入中...</strong>
+              <span id="officialTimePrefix">醫管局數據時間：</span><strong id="officialUpdateTime">載入中...</strong>
             </span>
             <span class="local-fetch-time" id="localFetchTime"></span>
             <div class="top-share-actions hidden" id="topShareActions">
@@ -191,7 +191,7 @@
         <div class="post-rec-strip hidden" id="postRecStrip">
           <div class="share-moment-card">
             <div class="share-moment-text">
-              <span class="share-card-label" id="shareCardLabel">📤 分享實時輪候概況</span>
+              <span class="share-card-label" id="shareCardLabel">📤 轉發呢個就醫比較結果</span>
               <p class="share-summary-text" id="shareSummaryText"></p>
             </div>
             <div class="share-moment-actions">
@@ -257,7 +257,7 @@
         <div class="map-header">
           <div>
             <h2 id="mapTitle">🗺️ 全港急症室實時地圖雷達</h2>
-            <p class="section-desc" id="mapDesc">地圖同步顯示篩選後各醫院色標及輪候時間，點擊圖釘可查看詳情、路線距離或即時導航</p>
+            <p class="section-desc" id="mapDesc">低縮放自動簡化圖釘防遮蓋，放大地圖或移過圖釘可顯示完整院名，點擊可查看詳情或導航</p>
           </div>
           <div class="map-controls">
             <button type="button" class="btn btn-secondary btn-sm" id="mapFitAllBtn">顯示全港</button>
@@ -375,10 +375,10 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./vendor/leaflet/leaflet.js"></script>
-  <script src="./support-config.js?v=20261223"></script>
-  <script src="./hospitals.js?v=20261223"></script>
-  <script src="./history.js?v=20261223"></script>
-  <script src="./map.js?v=20261223"></script>
-  <script src="./app.js?v=20261223"></script>
+  <script src="./support-config.js?v=20261223b"></script>
+  <script src="./hospitals.js?v=20261223b"></script>
+  <script src="./history.js?v=20261223b"></script>
+  <script src="./map.js?v=20261223b"></script>
+  <script src="./app.js?v=20261223b"></script>
 </body>
 </html>

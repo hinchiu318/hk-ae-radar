@@ -50,24 +50,28 @@
       htmlLang: "zh-HK",
       pageTitle: "香港急症室輪候時間實時雷達｜急症室等幾耐一目了然 · HK A&E Waiting Time Radar",
       brandTitle: "全港急症室實時輪候雷達",
-      brandSub: "HK A&E Waiting Time Radar · 醫管局官方 Open Data · 零廣告",
-      refreshTitle: "每 5 分鐘自動向醫管局 API 更新",
+      brandSub: "HK A&E Waiting Time Radar · 醫管局官方 Open Data（每 15 分鐘更新）· 零廣告",
+      refreshTitle: "每 5 分鐘自動向醫管局 API 檢查最新數據",
       refreshLabel: "自動刷新",
       refreshBtn: "立即更新",
       langSwitch: "EN",
       darkLabel: "深色",
       lightLabel: "淺色",
-      sourceLive: "官方即時數據",
+      sourceLive: "醫管局每 15 分鐘更新",
       sourceStale: "緩存備援數據",
-      officialTimePrefix: "醫管局最後更新：",
-      syncedAt: (t) => `（已於 ${t} 同步）`,
+      officialTimePrefix: "醫管局數據時間：",
+      syncedAt: (t) => `（本機最後檢查 ${t}）`,
+      ageJustNow: "剛更新",
+      ageMinsAgo: (m) => `約 ${m} 分鐘前`,
+      ageHrsAgo: (h) => `約 ${h} 小時前`,
       staleFallback: "現正顯示上次緩存資料，稍後將自動重試更新。",
       kpiFastest: "全港最短輪候（次緊急/非緊急中位數）",
       kpiSlowest: "全港最長輪候（次緊急/非緊急中位數）",
       kpiDist: "18 間急症室實時狀態分佈",
       kpiResus: "搶救／危急個案提示",
       resusCount: (n) => `${n} 間處理中`,
-      resusSub: (t1, t2) => `危殆 ${t1} 間 · 危急 ${t2} 間（可能影響非緊急進度）`,
+      resusSub: (t1, t2, unique) =>
+        `危殆 ${t1} 間 · 危急 ${t2} 間${t1 + t2 > unique ? "（部份醫院同時處理兩類）" : ""}`,
       colorGreen: "綠",
       colorYellow: "黃",
       colorOrange: "橙",
@@ -94,10 +98,11 @@
       sameHospitalNearest: "目前同時係最快見醫生選擇",
       distOnlyApprox: (km) => `距離僅約 ${km} km`,
       sameHospitalFastest: "最近醫院已經係目前整體最快選擇 ✓",
-      fasterBy: (dur) => `比去最近醫院預計快約 ${dur} 見到醫生！`,
-      similarToNearest: "與最近醫院相若",
-      slowerBy: (dur) => `比最快醫院預計多約 ${dur}（備選參考）`,
-      sameAsFastestBackup: "預計總耗時與最快醫院相若（備選參考）",
+      fasterBy: (dur) => `按中位數估算，預計可快約 ${dur}（實際視乎即場分流及路況）`,
+      similarToNearest: "與最近醫院相若（實際視乎即場分流及路況）",
+      slowerBy: (dur) => `按中位數估算，預計多約 ${dur}（備選參考）`,
+      sameAsFastestBackup: "按中位數估算，總耗時與最快醫院相若（備選參考）",
+      recP95Short: (v) => `95% 內：${v}`,
       metricDist: "直線距離",
       metricTravel: "估算車程",
       metricWait: "急症室輪候",
@@ -126,7 +131,7 @@
       legendOrange: "橙 · 繁忙（2.5–3 小時）",
       legendRed: "紅 · 爆滿（> 3 小時）",
       mapTitle: "🗺️ 全港急症室實時地圖雷達",
-      mapDesc: "地圖同步顯示篩選後各醫院色標及輪候時間，點擊圖釘可查看詳情、路線距離或即時導航",
+      mapDesc: "低縮放自動簡化圖釘防遮蓋，放大地圖或移過圖釘可顯示完整院名，點擊可查看詳情或導航",
       mapFitAll: "顯示全港",
       mapFitNear: "聚焦附近",
       mapCollapse: "收合地圖",
@@ -172,15 +177,21 @@
       supportModalTitle: "☕ 自願支持零廣告運作",
       supportModalSub: (dev) => `由 ${dev} 個人維護 · 零廣告 · 只用匿名統計，唔收集個人資料`,
       supportModalNote: "純屬自願支持維護成本，無定價、無回報、唔涉及任何醫療服務或收費解鎖功能。無論有無支持，所有功能永遠免費無廣告。",
-      shareCardLabel: "📤 分享實時輪候概況",
+      shareCardLabel: "📤 轉發呢個就醫比較結果",
       shareWhatsappLabel: "WhatsApp 轉發",
-      shareCopyLabel: "複製連結",
+      shareCopyLabel: "複製結果",
       shareSummary: (minW, minH, maxW, maxH) =>
         `而家全港最短輪候 ${minW}（${minH}），最長 ${maxW}（${maxH}）`,
       shareTextFull: (summary, recLine, url) =>
         `${summary}${recLine ? `\n${recLine}` : ""}\n即時查看：${url}`,
       shareRecLine: (locName, hospName, totalText) =>
         `📍 由${locName}出發，計埋車程整體最快係${hospName}（預計共 ${totalText}）`,
+      shareRecCardSummarySame: (locName, bestName, bestWait, bestP95, bestTotal, backupName, backupTotal) =>
+        `由${locName}出發：最近兼最快係${bestName}（中位數 ${bestWait}，95% 內 ${bestP95}，連車程約 ${bestTotal}）${backupName ? `；次快備選：${backupName}（約 ${backupTotal}）` : ""}`,
+      shareRecCardSummaryDiff: (locName, nearName, nearWait, nearTotal, fastName, fastWait, fastP95, fastTotal) =>
+        `由${locName}出發：最近 ${nearName}（輪候 ${nearWait}，連車程約 ${nearTotal}）｜計埋車程最快 ${fastName}（輪候 ${fastWait}，95% 內 ${fastP95}，連車程約 ${fastTotal}）`,
+      shareRecTextFull: (summary, updateTimeStr, url) =>
+        `【急症室輪候參考】\n${summary}${updateTimeStr ? `\n醫管局數據時間：${updateTimeStr}` : ""}\n查看詳細地圖：${url}`,
       toastCopiedShare: "已複製即時輪候摘要及連結",
       contextualTipText: "☕ 覺得呢個建議幫你慳到時間？",
       contextualTipPayme: "自願支持維護成本（PayMe）↗",
@@ -194,6 +205,7 @@
       topShareCopy: "複製概況",
       pinTitleAdd: "釘選置頂",
       pinTitleRemove: "取消釘選",
+      pinnedTag: "已釘選",
       pinnedToastAdd: (name) => `已釘選 ${name} 到列表最頂`,
       pinnedToastRemove: (name) => `已取消釘選 ${name}`,
       histDirUp: "↗ 上升中",
@@ -205,7 +217,7 @@
       histModalSub: (n) => `已紀錄過去 ${n} 小時真實數據（源自醫管局官方 Open Data）`,
       histModalNote: "數據每小時自動保存於公開資料分支；僅供非緊急參考，危殆病人優先。",
       histCollectingBar: (hrs, days, target) =>
-        `<span>📈 已自動記錄 <strong>${hrs}</strong> 小時真實走勢（點擊各院卡片「走勢」看曲線）</span><span class="hist-comp-pill is-collecting">基準線累積 ${days}/${target} 日</span>`,
+        `<span>📈 已記錄過去 <strong>${hrs}</strong> 小時走勢（點擊各院查看曲線）</span><span class="hist-comp-pill is-collecting">滿 ${target} 日自動解鎖「比平時忙／靜」（已累積 ${days} 日）</span>`,
       histCityQuiet: (h) => `今日呢個鐘全港整體比平時靜約 ${h} 小時`,
       histCityBusy: (h) => `今日呢個鐘全港整體比平時忙約 ${h} 小時`,
       histCityNormal: "今日呢個鐘全港整體輪候與平時相若",
@@ -257,24 +269,28 @@
       htmlLang: "en",
       pageTitle: "HK A&E Waiting Time Radar · Live Hong Kong Public Hospital Queue",
       brandTitle: "HK A&E Waiting Time Radar",
-      brandSub: "Hospital Authority Official Open Data · Live & Ad-Free",
-      refreshTitle: "Auto-refreshes from Hospital Authority Open Data every 5 minutes",
+      brandSub: "Hospital Authority Open Data (Updates Every 15 Min) · Ad-Free",
+      refreshTitle: "Auto-checks Hospital Authority Open Data every 5 minutes",
       refreshLabel: "Auto-refresh",
       refreshBtn: "Refresh",
       langSwitch: "繁中",
       darkLabel: "Dark",
       lightLabel: "Light",
-      sourceLive: "Official Live Data",
+      sourceLive: "HA Updates Every 15 Min",
       sourceStale: "Cached Fallback",
-      officialTimePrefix: "HA Last Updated: ",
-      syncedAt: (t) => `(Synced ${t})`,
+      officialTimePrefix: "HA Official Data Time: ",
+      syncedAt: (t) => `(Checked ${t})`,
+      ageJustNow: "just updated",
+      ageMinsAgo: (m) => `~${m} min ago`,
+      ageHrsAgo: (h) => `~${h} hr ago`,
       staleFallback: "Showing cached data while HA API is temporarily unreachable.",
       kpiFastest: "Shortest Wait (T4/T5 Median)",
       kpiSlowest: "Longest Wait (T4/T5 Median)",
       kpiDist: "18 A&E Live Status Distribution",
       kpiResus: "Active Resuscitation / T1–T2 Alerts",
       resusCount: (n) => `${n} Active`,
-      resusSub: (t1, t2) => `Critical: ${t1} · Emergency: ${t2} (may slow non-urgent queue)`,
+      resusSub: (t1, t2, unique) =>
+        `Critical: ${t1} · Emergency: ${t2}${t1 + t2 > unique ? " (some overlap)" : ""}`,
       colorGreen: "Green",
       colorYellow: "Yellow",
       colorOrange: "Orange",
@@ -301,10 +317,11 @@
       sameHospitalNearest: "Also the fastest overall choice right now",
       distOnlyApprox: (km) => `Only ~${km} km straight-line away`,
       sameHospitalFastest: "Your nearest hospital is already the fastest overall ✓",
-      fasterBy: (dur) => `Estimated ~${dur} faster than going to the nearest hospital!`,
-      similarToNearest: "Similar total time to nearest hospital",
-      slowerBy: (dur) => `Estimated ~${dur} slower than fastest (backup option)`,
+      fasterBy: (dur) => `Est. ~${dur} faster by median wait (varies with triage & traffic)`,
+      similarToNearest: "Similar total time to nearest hospital (varies with triage & traffic)",
+      slowerBy: (dur) => `Est. ~${dur} slower by median wait (backup option)`,
       sameAsFastestBackup: "Similar total time to fastest option (backup)",
+      recP95Short: (v) => `95%: ≤ ${v}`,
       metricDist: "Distance",
       metricTravel: "Est. Travel",
       metricWait: "A&E Wait",
@@ -333,7 +350,7 @@
       legendOrange: "Orange · Busy (2.5–3 hrs)",
       legendRed: "Red · Crowded (> 3 hrs)",
       mapTitle: "🗺️ Hong Kong Live A&E Radar Map",
-      mapDesc: "Interactive map synced with filters & live waiting times. Click any pin for details, routes, or navigation.",
+      mapDesc: "Pins compact automatically when zoomed out to prevent overlap. Zoom in or hover for full names.",
       mapFitAll: "All HK",
       mapFitNear: "Focus Nearby",
       mapCollapse: "Hide Map",
@@ -379,15 +396,21 @@
       supportModalTitle: "☕ Support This Ad-Free Radar",
       supportModalSub: (dev) => `Independently maintained by ${dev} · Ad-free · Anonymous stats only, no personal data`,
       supportModalNote: "100% voluntary contribution toward maintenance costs. No pricing, no perks, no locked features, and no medical services sold — every feature stays free & ad-free.",
-      shareCardLabel: "📤 Share Live Waiting Times",
+      shareCardLabel: "📤 Share This Comparison",
       shareWhatsappLabel: "Share on WhatsApp",
-      shareCopyLabel: "Copy Link",
+      shareCopyLabel: "Copy Result",
       shareSummary: (minW, minH, maxW, maxH) =>
         `HK A&E now: shortest ${minW} (${minH}), longest ${maxW} (${maxH})`,
       shareTextFull: (summary, recLine, url) =>
         `${summary}${recLine ? `\n${recLine}` : ""}\nLive radar: ${url}`,
       shareRecLine: (locName, hospName, totalText) =>
         `📍 From ${locName}, fastest overall is ${hospName} (~${totalText} total)`,
+      shareRecCardSummarySame: (locName, bestName, bestWait, bestP95, bestTotal, backupName, backupTotal) =>
+        `From ${locName}: Nearest & fastest is ${bestName} (median ${bestWait}, 95% ≤ ${bestP95}, ~${bestTotal} total)${backupName ? `; backup: ${backupName} (~${backupTotal})` : ""}`,
+      shareRecCardSummaryDiff: (locName, nearName, nearWait, nearTotal, fastName, fastWait, fastP95, fastTotal) =>
+        `From ${locName}: Nearest ${nearName} (${nearWait} wait, ~${nearTotal} total) | Fastest overall ${fastName} (${fastWait} wait, 95% ≤ ${fastP95}, ~${fastTotal} total)`,
+      shareRecTextFull: (summary, updateTimeStr, url) =>
+        `[HK A&E Waiting Time Ref.]\n${summary}${updateTimeStr ? `\nHA Data Time: ${updateTimeStr}` : ""}\nMap & details: ${url}`,
       toastCopiedShare: "Copied live wait summary & link",
       contextualTipText: "☕ Did this comparison save you time?",
       contextualTipPayme: "Voluntarily support maintenance (PayMe) ↗",
@@ -401,6 +424,7 @@
       topShareCopy: "Copy Summary",
       pinTitleAdd: "Pin to top",
       pinTitleRemove: "Unpin",
+      pinnedTag: "Pinned",
       pinnedToastAdd: (name) => `Pinned ${name} to the top`,
       pinnedToastRemove: (name) => `Unpinned ${name}`,
       histDirUp: "↗ Rising",
@@ -412,7 +436,7 @@
       histModalSub: (n) => `${n} hourly snapshots recorded (Hospital Authority Open Data)`,
       histModalNote: "Snapshots are archived hourly in a public data branch. Reference only; critical cases take priority.",
       histCollectingBar: (hrs, days, target) =>
-        `<span>📈 Live history active: <strong>${hrs}</strong> hourly snapshots (tap any card's Trend to open chart)</span><span class="hist-comp-pill is-collecting">Baseline ${days}/${target}d</span>`,
+        `<span>📈 <strong>${hrs}</strong> hrs of trend data recorded (tap any card to view)</span><span class="hist-comp-pill is-collecting">Unlocks 'vs usual' at ${target}d (${days}d collected)</span>`,
       histCityQuiet: (h) => `Citywide A&E is ~${h} hr quieter than usual right now`,
       histCityBusy: (h) => `Citywide A&E is ~${h} hr busier than usual right now`,
       histCityNormal: "Citywide A&E waits are close to usual right now",
@@ -1404,11 +1428,47 @@
     const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
     const minWaitStr = hospWaitText(fastestList[0], "t45p50");
     const maxWaitStr = hospWaitText(slowestList[0], "t45p50");
-    const minHospNames = fastestList.slice(0, 2).map(hospShortDisplay).join(" / ");
-    const maxHospNames = slowestList.slice(0, 2).map(hospShortDisplay).join(" / ");
+    const sep = state.lang === "en" ? ", " : "、";
+    const minHospNames = fastestList.map(hospShortDisplay).join(sep);
+    const maxHospNames = slowestList.map(hospShortDisplay).join(sep);
     const summary = dict.shareSummary(minWaitStr, minHospNames, maxWaitStr, maxHospNames);
     const shareText = dict.shareTextFull(summary, recLine, getCanonicalUrl());
     return { summary, shareText };
+  }
+
+  function parseHaUpdateTimeMs(text) {
+    if (!text || typeof text !== "string") return null;
+    const tc = text.match(/(\d{4})年(\d{1,2})月(\d{1,2})日\s*(上午|下午)?(\d{1,2})時(\d{1,2})分/);
+    if (tc) {
+      let hr = parseInt(tc[5], 10);
+      if (tc[4] === "下午" && hr < 12) hr += 12;
+      if (tc[4] === "上午" && hr === 12) hr = 0;
+      const iso = `${tc[1]}-${String(tc[2]).padStart(2, "0")}-${String(tc[3]).padStart(2, "0")}T${String(hr).padStart(2, "0")}:${String(tc[6]).padStart(2, "0")}:00+08:00`;
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? ms : null;
+    }
+    const en = text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+    if (en) {
+      let hr = parseInt(en[4], 10);
+      const ap = (en[6] || "").toUpperCase();
+      if (ap === "PM" && hr < 12) hr += 12;
+      if (ap === "AM" && hr === 12) hr = 0;
+      const iso = `${en[3]}-${String(en[2]).padStart(2, "0")}-${String(en[1]).padStart(2, "0")}T${String(hr).padStart(2, "0")}:${en[5]}:00+08:00`;
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? ms : null;
+    }
+    return null;
+  }
+
+  function formatOfficialAge(text, lang) {
+    const ms = parseHaUpdateTimeMs(text);
+    if (ms == null) return "";
+    const diffMins = Math.round((Date.now() - ms) / 60000);
+    if (diffMins < -5 || diffMins > 1440) return "";
+    const dict = I18N[lang] || I18N.zh;
+    if (diffMins <= 1) return dict.ageJustNow;
+    if (diffMins < 60) return dict.ageMinsAgo(diffMins);
+    return dict.ageHrsAgo(Math.round((diffMins / 60) * 10) / 10);
   }
 
   function renderHistoryStatusBar(enriched) {
@@ -1460,9 +1520,13 @@
     const dict = t();
     const isEn = state.lang === "en";
 
-    el.officialUpdateTime.textContent = isEn
+    const officialStr = isEn
       ? state.updateTimeEn || state.updateTime || "--"
       : state.updateTime || state.updateTimeEn || "--";
+    const ageStr = formatOfficialAge(state.updateTime || state.updateTimeEn, state.lang);
+    el.officialUpdateTime.innerHTML = ageStr
+      ? `${escapeHtml(officialStr)} <span class="official-age-tag">${escapeHtml(ageStr)}</span>`
+      : escapeHtml(officialStr);
     el.localFetchTime.textContent = state.fetchedAtHkt
       ? dict.syncedAt(state.fetchedAtHkt.slice(11))
       : "";
@@ -1524,7 +1588,7 @@
     );
     const activeAny = new Set([...activeT1, ...activeT2].map((h) => h.code));
     el.kpiResusCount.textContent = dict.resusCount(activeAny.size);
-    el.kpiResusSub.textContent = dict.resusSub(activeT1.length, activeT2.length);
+    el.kpiResusSub.textContent = dict.resusSub(activeT1.length, activeT2.length, activeAny.size);
 
     const topPayload = buildCitywideSharePayload(enriched);
     if (topPayload && el.topShareActions) {
@@ -1640,11 +1704,13 @@
         ? nearest.totalMinutes - fastestTotal.totalMinutes
         : 0;
 
+    let runnerUpForShare = null;
     if (sameHospital) {
       const runnerUp =
         sortedByTotal.find((h) => h.code !== fastestTotal.code) ||
         pool.find((h) => h.code !== fastestTotal.code) ||
         null;
+      runnerUpForShare = runnerUp;
 
       el.recNearestCard.className = "rec-card rec-fastest";
       el.recNearestCard.innerHTML = buildRecCardHtml({
@@ -1705,24 +1771,74 @@
       });
     }
 
-    renderPostRecStrip(enriched, fastestTotal, fastestTotalStr, locDisplayName);
+    renderPostRecStrip(
+      nearest,
+      fastestTotal,
+      runnerUpForShare,
+      sameHospital,
+      nearestTotalStr,
+      fastestTotalStr,
+      locDisplayName
+    );
   }
 
-  function renderPostRecStrip(enriched, fastestTotal, fastestTotalStr, locDisplayName) {
+  function renderPostRecStrip(
+    nearest,
+    fastestTotal,
+    runnerUp,
+    sameHospital,
+    nearestTotalStr,
+    fastestTotalStr,
+    locDisplayName
+  ) {
     const dict = t();
-    const recLine =
-      fastestTotal && fastestTotalStr && fastestTotalStr !== "--" && locDisplayName
-        ? dict.shareRecLine(locDisplayName, hospShortDisplay(fastestTotal), fastestTotalStr)
-        : "";
-    const payload = buildCitywideSharePayload(enriched, recLine);
-    if (!payload) {
+    if (!nearest || !fastestTotal) {
       el.postRecStrip.classList.add("hidden");
       return;
     }
 
-    state.latestShareText = payload.shareText;
-    el.shareSummaryText.textContent = payload.summary;
-    el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(payload.shareText)}`;
+    const bestWait = hospWaitText(fastestTotal, "t45p50");
+    const bestP95 = hospWaitText(fastestTotal, "t45p95");
+    const nearWait = hospWaitText(nearest, "t45p50");
+    const backupTotalStr =
+      runnerUp && runnerUp.totalMinutes != null
+        ? formatDuration(runnerUp.totalMinutes, state.lang)
+        : "--";
+
+    const summary = sameHospital
+      ? dict.shareRecCardSummarySame(
+          locDisplayName,
+          hospShortDisplay(fastestTotal),
+          bestWait,
+          bestP95,
+          fastestTotalStr,
+          runnerUp ? hospShortDisplay(runnerUp) : "",
+          backupTotalStr
+        )
+      : dict.shareRecCardSummaryDiff(
+          locDisplayName,
+          hospShortDisplay(nearest),
+          nearWait,
+          nearestTotalStr,
+          hospShortDisplay(fastestTotal),
+          bestWait,
+          bestP95,
+          fastestTotalStr
+        );
+
+    const shareUrl =
+      state.userLocation && state.userLocation.type === "district" && state.userLocation.id
+        ? `${getCanonicalUrl()}?district=${encodeURIComponent(state.userLocation.id)}`
+        : getCanonicalUrl();
+    const updateTimeStr =
+      state.lang === "en"
+        ? state.updateTimeEn || state.updateTime || ""
+        : state.updateTime || state.updateTimeEn || "";
+    const shareText = dict.shareRecTextFull(summary, updateTimeStr, shareUrl);
+
+    state.latestShareText = shareText;
+    el.shareSummaryText.textContent = summary;
+    el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
     const cfg = window.HKRadarSupportConfig || { enabled: false };
     if (cfg.enabled) {
@@ -1755,12 +1871,13 @@
     const travelPct = Math.round((travelMin / total) * 100);
     const waitPct = 100 - travelPct;
     const waitStr = hospWaitText(hospital, "t45p50");
+    const waitP95Str = hospWaitText(hospital, "t45p95");
     const districtLabel = isEn ? hospital.districtEn || hospital.districtTc : hospital.districtTc;
 
     return `
       <div class="rec-top">
         <span class="rec-badge ${badgeClass}">${escapeHtml(badge)}</span>
-        <span class="status-pill status-${status.key}">${escapeHtml(waitStr)}</span>
+        <span class="status-pill status-${status.key}"><span class="dot"></span>${escapeHtml(waitStr)}</span>
       </div>
       <div class="rec-title-group">
         <h3>${escapeHtml(hospPrimaryName(hospital))}</h3>
@@ -1780,6 +1897,7 @@
         <div class="rec-metric">
           <span>${escapeHtml(dict.metricWait)}</span>
           <strong class="text-${status.key}">${escapeHtml(waitStr)}</strong>
+          <small class="rec-metric-sub">${escapeHtml(dict.recP95Short(waitP95Str))}</small>
         </div>
         <div class="rec-metric rec-metric-total">
           <span>${escapeHtml(dict.metricTotal)}</span>
@@ -2010,8 +2128,9 @@
             <div class="card-body">
               <div class="card-top">
                 <div class="rank-and-region">
-                  <button type="button" class="pin-btn ${isPinned ? "is-pinned" : ""}" data-pin-hosp="${escapeHtml(h.code)}" aria-pressed="${isPinned}" title="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}" aria-label="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}">${isPinned ? "★" : "☆"}</button>
+                  <button type="button" class="pin-btn ${isPinned ? "is-pinned" : ""}" data-pin-hosp="${escapeHtml(h.code)}" aria-pressed="${isPinned}" title="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}" aria-label="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="${isPinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
                   <span class="rank-badge">#${index + 1}</span>
+                  ${isPinned ? `<span class="pinned-tag">${escapeHtml(dict.pinnedTag)}</span>` : ""}
                   <span class="region-tag">${escapeHtml(regionLabel)} · ${escapeHtml(districtLabel)}</span>
                 </div>
                 <span class="status-pill status-${status.key}">
@@ -2576,9 +2695,16 @@
     }
   }
 
+  function isMobileOrTablet() {
+    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    return Boolean(coarse || mobileUa);
+  }
+
   function maybeShowPwaPrompt() {
     if (!el.pwaInstallBanner) return;
     if (!state.forcePwaPrompt) {
+      if (!isMobileOrTablet()) return;
       if (isStandalonePwa()) return;
       if (localStorage.getItem(STORAGE_KEYS.PWA_DISMISSED) === "1") return;
       const visits = parseInt(localStorage.getItem(STORAGE_KEYS.VISITS) || "0", 10);

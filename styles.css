@@ -18,15 +18,15 @@
   --green-soft: rgba(16, 185, 129, 0.12);
   --green-border: rgba(16, 185, 129, 0.35);
 
-  --yellow: #b45309;
+  --yellow: #a16207;
   --yellow-bright: #eab308;
-  --yellow-soft: rgba(234, 179, 8, 0.14);
-  --yellow-border: rgba(234, 179, 8, 0.42);
+  --yellow-soft: rgba(250, 204, 21, 0.22);
+  --yellow-border: rgba(234, 179, 8, 0.65);
 
   --orange: #c2410c;
   --orange-bright: #f97316;
-  --orange-soft: rgba(249, 115, 22, 0.13);
-  --orange-border: rgba(249, 115, 22, 0.4);
+  --orange-soft: rgba(249, 115, 22, 0.16);
+  --orange-border: rgba(249, 115, 22, 0.48);
 
   --red: #dc2626;
   --red-bright: #ef4444;
@@ -771,6 +771,27 @@ body {
 .rec-metric strong {
   font-size: 0.92rem;
   font-weight: 800;
+}
+
+.rec-metric-sub {
+  font-size: 0.68rem;
+  color: var(--text-subtle);
+  margin-top: 1px;
+  line-height: 1.25;
+}
+
+.official-age-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .rec-metric-total {
@@ -1611,6 +1632,47 @@ body {
 
 .hosp-pin.has-resus .pin-dot {
   animation: dotPulse 1.6s infinite;
+}
+
+/* 全港低縮放時自動收細市區圖釘避免遮蓋，移過或放大即展開院名 */
+.ae-map.is-zoom-compact .hosp-pin {
+  padding: 2px 6px;
+  font-size: 10.5px;
+  gap: 3px;
+}
+
+.ae-map.is-zoom-compact .hosp-pin .pin-name {
+  display: none;
+}
+
+.ae-map.is-zoom-compact .hosp-pin:hover .pin-name {
+  display: inline;
+}
+
+.ae-map.is-zoom-compact .hosp-pin:hover {
+  z-index: 2000;
+}
+
+.ae-map.is-zoom-compact .hosp-pin.offset-kwh {
+  transform: translate(calc(-50% - 12px), calc(-50% - 10px));
+}
+.ae-map.is-zoom-compact .hosp-pin.offset-qeh {
+  transform: translate(calc(-50% + 14px), calc(-50% + 10px));
+}
+.ae-map.is-zoom-compact .hosp-pin.offset-cmc {
+  transform: translate(calc(-50% + 12px), calc(-50% - 10px));
+}
+.ae-map.is-zoom-compact .hosp-pin.offset-pmh {
+  transform: translate(calc(-50% - 14px), calc(-50% + 10px));
+}
+.ae-map.is-zoom-compact .hosp-pin.offset-rh {
+  transform: translate(-50%, calc(-50% - 8px));
+}
+.ae-map.is-zoom-compact .hosp-pin.offset-qmh {
+  transform: translate(calc(-50% - 10px), calc(-50% + 6px));
+}
+.ae-map.is-zoom-compact .hosp-pin.offset-pyn {
+  transform: translate(calc(-50% + 10px), -50%);
 }
 
 .user-pin {
@@ -2578,12 +2640,30 @@ body {
   border: 1px solid var(--border);
   background: var(--surface-alt);
   color: var(--text-subtle);
-  font-size: 0.92rem;
-  line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
   padding: 0;
   transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.pin-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.pinned-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--yellow-soft);
+  color: var(--yellow);
+  border: 1px solid var(--yellow-border);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .pin-btn:hover {

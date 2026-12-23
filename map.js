@@ -52,6 +52,16 @@ window.HKRadarMap = (function () {
     en: "https://mapapi.hkmapservice.gov.hk/gs/api/v1.0.0/xyz/label/hk/en/WGS84/{z}/{x}/{y}.png",
   };
 
+  const URBAN_OFFSETS = {
+    KWH: "offset-kwh",
+    QEH: "offset-qeh",
+    CMC: "offset-cmc",
+    PMH: "offset-pmh",
+    RH: "offset-rh",
+    QMH: "offset-qmh",
+    PYN: "offset-pyn",
+  };
+
   const HK_FULL_BOUNDS = [
     [22.20, 113.93],
     [22.505, 114.28],
@@ -133,6 +143,13 @@ window.HKRadarMap = (function () {
     routeLayer = L.layerGroup().addTo(map);
     hospitalLayer = L.layerGroup().addTo(map);
     userLayer = L.layerGroup().addTo(map);
+
+    const syncZoomClass = () => {
+      if (!map) return;
+      container.classList.toggle("is-zoom-compact", map.getZoom() < 12.5);
+    };
+    map.on("zoomend", syncZoomClass);
+    syncZoomClass();
 
     if (typeof onCardJump === "function") {
       container.addEventListener("click", (e) => {
@@ -327,6 +344,7 @@ window.HKRadarMap = (function () {
 
       const extraClasses = [
         `status-${h.status.key}`,
+        URBAN_OFFSETS[h.code] || "",
         isFastest ? "is-fastest" : "",
         isNearest ? "is-nearest" : "",
         hasResus ? "has-resus" : "",
@@ -343,7 +361,7 @@ window.HKRadarMap = (function () {
       const icon = L.divIcon({
         className: "hosp-pin-wrapper",
         html: `
-          <div class="hosp-pin ${extraClasses}">
+          <div class="hosp-pin ${extraClasses}" title="${escapeHtml(shortName)} · ${escapeHtml(compactWait)}">
             <span class="pin-dot"></span>
             ${roleTag}
             <span class="pin-name">${escapeHtml(shortName)}</span>
