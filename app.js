@@ -189,7 +189,41 @@
       supportModalNote: "純屬自願支持維護成本，無定價、無回報、唔涉及任何醫療服務或收費解鎖功能。無論有無支持，所有功能永遠免費無廣告。",
       shareCardLabel: "📤 轉發呢個就醫比較結果",
       shareWhatsappLabel: "WhatsApp 轉發",
+      shareImageLabel: "🖼️ 分享靚圖卡",
+      shareImageGenerating: "生成圖卡中...",
       shareCopyLabel: "複製結果",
+      topShareImgLabel: "靚圖卡",
+      toastShareImgSaved: "已下載靚圖卡！可直接傳送至 WhatsApp / IG",
+      toastShareImgDone: "已開啟圖卡分享",
+      toastShareImgFail: "暫時未能生成圖卡，請改用 WhatsApp 文字轉發。",
+      alertTopLabel: "提醒",
+      alertBtnSet: "提醒",
+      alertBtnActive: (h) => `≤${h}h`,
+      alertBtnTitle: "設定輪候降時提醒",
+      alertModalTitle: "🔔 設定輪候降時提醒",
+      alertModalSub: "輪候時間跌至目標以下即自動通知你，唔使不斷手動重整",
+      alertHospLabel: "選擇醫院",
+      alertThresholdLabel: "當次緊急／非緊急中位輪候跌至",
+      alertSoundLabel: "跌穿時同時播放柔和提示音",
+      saveAlertBtn: "🔔 啟用提醒",
+      testAlertBtn: "測試通知",
+      activeAlertsTitle: "現正監察中",
+      activeAlertsEmpty: "暫未設定提醒。揀一間醫院同目標時間即可開始監察。",
+      activeAlertsBarLabel: "正監察：",
+      alertManageBtn: "管理",
+      alertModalNote: "💡 零帳號私隱設計：保持分頁或主畫面 App 開啟，每 5 分鐘自動檢查並發出系統通知（不會將選擇傳送至伺服器）。",
+      toastAlertSaved: (name, h) => `已設定提醒：${name} 跌至 ≤ ${h} 小時即通知`,
+      toastAlertSavedNoPerm: (name, h) => `已設定頁內提醒（未開啟系統通知）：${name} ≤ ${h} 小時`,
+      toastAlertRemoved: (name) => `已取消 ${name} 提醒`,
+      toastAlertTestOk: "已發出測試通知及提示音",
+      toastAlertTestDenied: "瀏覽器未開啟通知權限，仍會顯示頁內醒目提醒及提示音。",
+      triggeredTitle: (name, wait) => `🎉 ${name} 輪候已跌至 ${wait}！`,
+      triggeredSub: (h) => `已達到你設定嘅 ≤ ${h} 小時目標，可以考慮出發。`,
+      triggeredNavBtn: "🗺️ 立即導航",
+      triggeredDismissBtn: "關閉",
+      alertThrOpt: (h) => `≤ ${h} 小時`,
+      alertStatusTriggered: "已達標",
+      alertStatusWatching: "監察中",
       shareSummary: (minW, minH, maxW, maxH) =>
         `而家全港最短輪候 ${minW}（${minH}），最長 ${maxW}（${maxH}）`,
       shareTextFull: (summary, recLine, url) =>
@@ -417,7 +451,41 @@
       supportModalNote: "100% voluntary contribution toward maintenance costs. No pricing, no perks, no locked features, and no medical services sold — every feature stays free & ad-free.",
       shareCardLabel: "📤 Share This Comparison",
       shareWhatsappLabel: "Share on WhatsApp",
+      shareImageLabel: "🖼️ Share Image Card",
+      shareImageGenerating: "Creating image...",
       shareCopyLabel: "Copy Result",
+      topShareImgLabel: "Image",
+      toastShareImgSaved: "Saved share card PNG! Ready for WhatsApp / IG",
+      toastShareImgDone: "Opened image share sheet",
+      toastShareImgFail: "Could not create image card. Please use WhatsApp text share.",
+      alertTopLabel: "Alerts",
+      alertBtnSet: "Alert",
+      alertBtnActive: (h) => `≤${h}h`,
+      alertBtnTitle: "Set wait-time drop alert",
+      alertModalTitle: "🔔 Wait-Time Drop Alert",
+      alertModalSub: "Get notified automatically when waiting times drop to your target — no more manual refreshing.",
+      alertHospLabel: "Select Hospital",
+      alertThresholdLabel: "Notify when Triage IV/V median drops to",
+      alertSoundLabel: "Play a gentle chime when triggered",
+      saveAlertBtn: "🔔 Enable Alert",
+      testAlertBtn: "Test Alert",
+      activeAlertsTitle: "Active Alerts",
+      activeAlertsEmpty: "No alerts set yet. Pick a hospital and target threshold above.",
+      activeAlertsBarLabel: "Watching:",
+      alertManageBtn: "Manage",
+      alertModalNote: "💡 Zero-account privacy: Keep this tab or Home Screen app open to auto-check every 5 min. Alert choices stay on your device.",
+      toastAlertSaved: (name, h) => `Alert set: notify when ${name} drops to ≤ ${h} hr`,
+      toastAlertSavedNoPerm: (name, h) => `In-page alert set (OS notifications off): ${name} ≤ ${h} hr`,
+      toastAlertRemoved: (name) => `Removed alert for ${name}`,
+      toastAlertTestOk: "Test notification & chime sent",
+      toastAlertTestDenied: "Browser notifications blocked — in-page banner & chime still work.",
+      triggeredTitle: (name, wait) => `🎉 ${name} dropped to ${wait}!`,
+      triggeredSub: (h) => `Reached your ≤ ${h} hr target.`,
+      triggeredNavBtn: "🗺️ Navigate",
+      triggeredDismissBtn: "Dismiss",
+      alertThrOpt: (h) => `≤ ${h} hr`,
+      alertStatusTriggered: "Reached",
+      alertStatusWatching: "Watching",
       shareSummary: (minW, minH, maxW, maxH) =>
         `HK A&E now: shortest ${minW} (${minH}), longest ${maxW} (${maxH})`,
       shareTextFull: (summary, recLine, url) =>
@@ -528,10 +596,14 @@
     countdown: AUTO_REFRESH_SECONDS,
     theme: loadSavedTheme(),
     latestShareText: "",
+    latestShareCardData: null,
     topShareText: "",
+    topShareCardData: null,
     openSupportOnLoad: false,
     forcePwaPrompt: false,
     activeHistoryCode: null,
+    selectedAlertThreshold: 90,
+    triggeredAlertQueue: [],
   };
 
   const el = {
@@ -543,6 +615,9 @@
     liveDot: document.getElementById("liveDot"),
     countdownText: document.getElementById("countdownText"),
     refreshBtn: document.getElementById("refreshBtn"),
+    alertTopBtn: document.getElementById("alertTopBtn"),
+    alertTopLabel: document.getElementById("alertTopLabel"),
+    alertTopCount: document.getElementById("alertTopCount"),
     supportTopBtn: document.getElementById("supportTopBtn"),
     supportTopLabel: document.getElementById("supportTopLabel"),
     langToggle: document.getElementById("langToggle"),
@@ -557,9 +632,13 @@
     topShareActions: document.getElementById("topShareActions"),
     topShareWhatsapp: document.getElementById("topShareWhatsapp"),
     topShareWaLabel: document.getElementById("topShareWaLabel"),
+    topShareImageBtn: document.getElementById("topShareImageBtn"),
+    topShareImgLabel: document.getElementById("topShareImgLabel"),
     topShareCopy: document.getElementById("topShareCopy"),
     topShareCopyLabel: document.getElementById("topShareCopyLabel"),
     historyStatusBar: document.getElementById("historyStatusBar"),
+    triggeredAlertBanner: document.getElementById("triggeredAlertBanner"),
+    activeAlertsBar: document.getElementById("activeAlertsBar"),
     staleBanner: document.getElementById("staleBanner"),
 
     kpiFastestLabel: document.getElementById("kpiFastestLabel"),
@@ -593,9 +672,13 @@
     recFastestCard: document.getElementById("recFastestCard"),
     postRecStrip: document.getElementById("postRecStrip"),
     shareCardLabel: document.getElementById("shareCardLabel"),
+    shareHaTimePill: document.getElementById("shareHaTimePill"),
+    shareCardVisual: document.getElementById("shareCardVisual"),
     shareSummaryText: document.getElementById("shareSummaryText"),
     shareWhatsappBtn: document.getElementById("shareWhatsappBtn"),
     shareWhatsappLabel: document.getElementById("shareWhatsappLabel"),
+    shareImageBtn: document.getElementById("shareImageBtn"),
+    shareImageLabel: document.getElementById("shareImageLabel"),
     shareCopyBtn: document.getElementById("shareCopyBtn"),
     shareCopyLabel: document.getElementById("shareCopyLabel"),
     contextualTipBar: document.getElementById("contextualTipBar"),
@@ -663,6 +746,21 @@
     historyModalBody: document.getElementById("historyModalBody"),
     historyModalNote: document.getElementById("historyModalNote"),
     closeHistoryModal: document.getElementById("closeHistoryModal"),
+    alertModal: document.getElementById("alertModal"),
+    alertModalTitle: document.getElementById("alertModalTitle"),
+    alertModalSub: document.getElementById("alertModalSub"),
+    closeAlertModal: document.getElementById("closeAlertModal"),
+    alertHospLabel: document.getElementById("alertHospLabel"),
+    alertHospSelect: document.getElementById("alertHospSelect"),
+    alertThresholdLabel: document.getElementById("alertThresholdLabel"),
+    thresholdPills: document.getElementById("thresholdPills"),
+    alertSoundChk: document.getElementById("alertSoundChk"),
+    alertSoundLabel: document.getElementById("alertSoundLabel"),
+    saveAlertBtn: document.getElementById("saveAlertBtn"),
+    testAlertBtn: document.getElementById("testAlertBtn"),
+    activeAlertsTitle: document.getElementById("activeAlertsTitle"),
+    activeAlertsList: document.getElementById("activeAlertsList"),
+    alertModalNote: document.getElementById("alertModalNote"),
     disclaimerFooter: document.getElementById("disclaimerFooter"),
     pwaInstallBanner: document.getElementById("pwaInstallBanner"),
     pwaInstallTitle: document.getElementById("pwaInstallTitle"),
@@ -914,9 +1012,28 @@
     el.travelDisclaimer.innerHTML = dict.travelDisclaimerHtml;
     el.shareCardLabel.textContent = dict.shareCardLabel;
     el.shareWhatsappLabel.textContent = dict.shareWhatsappLabel;
+    if (el.shareImageLabel) el.shareImageLabel.textContent = dict.shareImageLabel;
     el.shareCopyLabel.textContent = dict.shareCopyLabel;
     el.topShareWaLabel.textContent = dict.topShareWa;
+    if (el.topShareImgLabel) el.topShareImgLabel.textContent = dict.topShareImgLabel;
     el.topShareCopyLabel.textContent = dict.topShareCopy;
+    if (el.alertTopLabel) el.alertTopLabel.textContent = dict.alertTopLabel;
+    if (el.alertModalTitle) {
+      el.alertModalTitle.textContent = dict.alertModalTitle;
+      el.alertModalSub.textContent = dict.alertModalSub;
+      el.alertHospLabel.textContent = dict.alertHospLabel;
+      el.alertThresholdLabel.textContent = dict.alertThresholdLabel;
+      el.alertSoundLabel.textContent = dict.alertSoundLabel;
+      el.saveAlertBtn.textContent = dict.saveAlertBtn;
+      el.testAlertBtn.textContent = dict.testAlertBtn;
+      el.activeAlertsTitle.textContent = dict.activeAlertsTitle;
+      el.alertModalNote.textContent = dict.alertModalNote;
+      el.thresholdPills.querySelectorAll(".threshold-pill").forEach((btn) => {
+        const mins = Number(btn.dataset.threshold);
+        const hrs = (mins / 60).toFixed(mins % 60 === 0 ? 0 : 1);
+        btn.textContent = dict.alertThrOpt(hrs);
+      });
+    }
     el.historyModalNote.textContent = dict.histModalNote;
     el.contextualTipText.textContent = dict.contextualTipText;
     updatePwaBannerCopy();
@@ -1164,6 +1281,155 @@
     document.body.style.overflow = "";
   }
 
+  function fmtThrHrs(mins) {
+    return (mins / 60).toFixed(mins % 60 === 0 ? 0 : 1);
+  }
+
+  function populateAlertHospitalSelect(preselectCode) {
+    if (!el.alertHospSelect) return;
+    const isEn = state.lang === "en";
+    const list = [...state.hospitals].sort((a, b) =>
+      hospPrimaryName(a).localeCompare(hospPrimaryName(b), isEn ? "en" : "zh-HK")
+    );
+    el.alertHospSelect.innerHTML = list
+      .map((h) => {
+        const waitTxt = hospWaitText(h, "t45p50");
+        return `<option value="${escapeHtml(h.code)}">${escapeHtml(
+          hospPrimaryName(h)
+        )} (${escapeHtml(waitTxt)})</option>`;
+      })
+      .join("");
+    if (preselectCode && list.some((h) => h.code === preselectCode)) {
+      el.alertHospSelect.value = preselectCode;
+    }
+  }
+
+  function syncThresholdPillUI() {
+    if (!el.thresholdPills) return;
+    el.thresholdPills.querySelectorAll(".threshold-pill").forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.dataset.threshold) === state.selectedAlertThreshold);
+    });
+  }
+
+  function renderActiveAlertsUI() {
+    if (!window.HKRadarAlerts) return;
+    const dict = t();
+    const list = window.HKRadarAlerts.getAlerts();
+    const byCode = new Map(state.hospitals.map((h) => [h.code, h]));
+
+    if (el.alertTopCount) {
+      if (list.length > 0) {
+        el.alertTopCount.textContent = String(list.length);
+        el.alertTopCount.classList.remove("hidden");
+        el.alertTopBtn.classList.add("has-alerts");
+      } else {
+        el.alertTopCount.classList.add("hidden");
+        el.alertTopBtn.classList.remove("has-alerts");
+      }
+    }
+
+    if (el.activeAlertsBar) {
+      if (list.length === 0) {
+        el.activeAlertsBar.classList.add("hidden");
+        el.activeAlertsBar.innerHTML = "";
+      } else {
+        const chips = list
+          .map((a) => {
+            const h = byCode.get(a.code);
+            const label = h ? hospShortDisplay(h) : a.code;
+            const thr = fmtThrHrs(a.thresholdMin);
+            return `<span class="active-alert-chip ${a.triggered ? "is-triggered" : ""}">
+              🔔 ${escapeHtml(label)} ≤ ${escapeHtml(thr)}h
+              <button type="button" data-remove-alert="${escapeHtml(a.code)}" aria-label="${escapeHtml(label)}">×</button>
+            </span>`;
+          })
+          .join("");
+        el.activeAlertsBar.innerHTML = `
+          <div class="active-alerts-chips">
+            <span class="active-alerts-prefix">${escapeHtml(dict.activeAlertsBarLabel)}</span>
+            ${chips}
+          </div>
+          <button type="button" class="btn btn-secondary btn-xs" id="manageAlertsInlineBtn">${escapeHtml(dict.alertManageBtn)}</button>
+        `;
+        el.activeAlertsBar.classList.remove("hidden");
+      }
+    }
+
+    if (el.activeAlertsList) {
+      if (list.length === 0) {
+        el.activeAlertsList.innerHTML = `<p class="active-alerts-empty">${escapeHtml(dict.activeAlertsEmpty)}</p>`;
+      } else {
+        el.activeAlertsList.innerHTML = list
+          .map((a) => {
+            const h = byCode.get(a.code);
+            const name = h ? hospPrimaryName(h) : a.code;
+            const curWait = h ? hospWaitText(h, "t45p50") : "--";
+            const thr = fmtThrHrs(a.thresholdMin);
+            const statusText = a.triggered ? dict.alertStatusTriggered : dict.alertStatusWatching;
+            return `<div class="active-alert-row">
+              <div>
+                <strong>${escapeHtml(name)}</strong>
+                <small>${escapeHtml(dict.alertThrOpt(thr))} · ${escapeHtml(curWait)}</small>
+              </div>
+              <div class="active-alert-row-right">
+                <span class="alert-row-status ${a.triggered ? "is-triggered" : ""}">${escapeHtml(statusText)}</span>
+                <button type="button" class="btn btn-ghost btn-xs" data-remove-alert="${escapeHtml(a.code)}">×</button>
+              </div>
+            </div>`;
+          })
+          .join("");
+      }
+    }
+  }
+
+  function renderTriggeredAlertBanner() {
+    if (!el.triggeredAlertBanner) return;
+    const queue = state.triggeredAlertQueue;
+    if (!queue || queue.length === 0) {
+      el.triggeredAlertBanner.classList.add("hidden");
+      el.triggeredAlertBanner.innerHTML = "";
+      return;
+    }
+    const dict = t();
+    const { alert, hospital } = queue[0];
+    const hName = hospPrimaryName(hospital);
+    const waitText = hospWaitText(hospital, "t45p50");
+    const thr = fmtThrHrs(alert.thresholdMin);
+    el.triggeredAlertBanner.innerHTML = `
+      <div class="triggered-alert-text">
+        <strong>${escapeHtml(dict.triggeredTitle(hName, waitText))}</strong>
+        <span>${escapeHtml(dict.triggeredSub(thr))}</span>
+      </div>
+      <div class="triggered-alert-actions">
+        <a href="${mapsNavUrl(hospital)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" data-nav-hosp="${escapeHtml(hospital.code)}" data-nav-src="alert">${escapeHtml(dict.triggeredNavBtn)}</a>
+        <button type="button" class="btn btn-secondary btn-sm" id="dismissTriggeredAlertBtn">${escapeHtml(dict.triggeredDismissBtn)}</button>
+      </div>
+    `;
+    el.triggeredAlertBanner.classList.remove("hidden");
+  }
+
+  function openAlertModal(preselectCode) {
+    if (!el.alertModal || !window.HKRadarAlerts) return;
+    populateAlertHospitalSelect(preselectCode);
+    const targetCode = preselectCode || el.alertHospSelect.value;
+    const existing = targetCode ? window.HKRadarAlerts.getAlertFor(targetCode) : null;
+    if (existing) {
+      state.selectedAlertThreshold = existing.thresholdMin;
+      el.alertSoundChk.checked = Boolean(existing.sound);
+    }
+    syncThresholdPillUI();
+    renderActiveAlertsUI();
+    el.alertModal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    el.closeAlertModal.focus();
+  }
+
+  function closeAlertModal() {
+    if (!el.alertModal) return;
+    el.alertModal.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
   function setLanguage(lang) {
     state.lang = lang === "en" ? "en" : "zh";
     localStorage.setItem(STORAGE_KEYS.LANG, state.lang);
@@ -1380,6 +1646,22 @@
       state.countdown = AUTO_REFRESH_SECONDS;
       el.countdownText.textContent = formatCountdown(state.countdown);
       renderAll();
+      if (window.HKRadarAlerts) {
+        const updateStr =
+          state.lang === "en"
+            ? state.updateTimeEn || state.updateTime || ""
+            : state.updateTime || state.updateTimeEn || "";
+        window.HKRadarAlerts.evaluate(state.hospitals, {
+          lang: state.lang,
+          updateTime: updateStr,
+          onTriggered: (alert, hospital) => {
+            trackEvent(`event/alert-triggered/${hospital.code}`, `Alert triggered ${hospital.code}`);
+            state.triggeredAlertQueue.unshift({ alert, hospital });
+            renderTriggeredAlertBanner();
+          },
+        });
+        renderActiveAlertsUI();
+      }
       if (forceRefresh && window.HKRadarHistory) {
         window.HKRadarHistory.load(true).then(() => {
           if (state.hospitals.length > 0) renderAll();
@@ -1622,6 +1904,45 @@
     if (topPayload && el.topShareActions) {
       state.topShareText = topPayload.shareText;
       el.topShareWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(topPayload.shareText)}`;
+      const valid = enriched.filter((h) => h.t45p50Minutes != null);
+      if (valid.length > 0) {
+        const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+        const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
+        const fList = valid.filter((h) => h.t45p50Minutes === minWait);
+        const sList = valid.filter((h) => h.t45p50Minutes === maxWait);
+        const sep = isEn ? ", " : "、";
+        const countsMap = { green: 0, yellow: 0, orange: 0, red: 0 };
+        enriched.forEach((h) => {
+          if (countsMap[h.status.key] !== undefined) countsMap[h.status.key] += 1;
+        });
+        state.topShareCardData = {
+          mode: "citywide",
+          updateTime: isEn ? state.updateTimeEn || state.updateTime : state.updateTime || state.updateTimeEn,
+          counts: countsMap,
+          card1: {
+            highlight: true,
+            badge: isEn ? "🟢 Shortest Wait" : "🟢 全港最短輪候",
+            statusKey: fList[0].status.key,
+            waitText: hospWaitText(fList[0], "t45p50"),
+            titleSize: "medium",
+            title: fList.map(hospShortDisplay).join(sep),
+            subLine: isEn ? `95% seen: ≤ ${hospWaitText(fList[0], "t45p95")}` : `大部份 (95%)：${hospWaitText(fList[0], "t45p95")} 內`,
+            noteLine: isEn ? `${fList.length} hospital(s) tied shortest` : `共 ${fList.length} 間醫院並列最短`,
+            noteStyle: "green",
+          },
+          card2: {
+            highlight: false,
+            badge: isEn ? "🔴 Longest Wait" : "🔴 全港最長輪候",
+            statusKey: sList[0].status.key,
+            waitText: hospWaitText(sList[0], "t45p50"),
+            titleSize: "medium",
+            title: sList.map(hospShortDisplay).join(sep),
+            subLine: isEn ? `95% seen: ≤ ${hospWaitText(sList[0], "t45p95")}` : `大部份 (95%)：${hospWaitText(sList[0], "t45p95")} 內`,
+            noteLine: isEn ? `${sList.length} hospital(s) tied longest` : `共 ${sList.length} 間醫院並列最長`,
+            noteStyle: "neutral",
+          },
+        };
+      }
       el.topShareActions.classList.remove("hidden");
     } else if (el.topShareActions) {
       el.topShareActions.classList.add("hidden");
@@ -1830,13 +2151,23 @@
       return;
     }
 
+    const isEn = state.lang === "en";
     const bestWait = hospWaitText(fastestTotal, "t45p50");
     const bestP95 = hospWaitText(fastestTotal, "t45p95");
     const nearWait = hospWaitText(nearest, "t45p50");
+    const nearP95 = hospWaitText(nearest, "t45p95");
     const backupTotalStr =
       runnerUp && runnerUp.totalMinutes != null
         ? formatDuration(runnerUp.totalMinutes, state.lang)
         : "--";
+    const savedMin =
+      nearest.totalMinutes != null && fastestTotal.totalMinutes != null
+        ? nearest.totalMinutes - fastestTotal.totalMinutes
+        : 0;
+    const extraMin =
+      runnerUp && runnerUp.totalMinutes != null && fastestTotal.totalMinutes != null
+        ? runnerUp.totalMinutes - fastestTotal.totalMinutes
+        : 0;
 
     const summary = sameHospital
       ? dict.shareRecCardSummarySame(
@@ -1864,7 +2195,7 @@
         ? `${getCanonicalUrl()}?district=${encodeURIComponent(state.userLocation.id)}`
         : getCanonicalUrl();
     const updateTimeStr =
-      state.lang === "en"
+      isEn
         ? state.updateTimeEn || state.updateTime || ""
         : state.updateTime || state.updateTimeEn || "";
     const shareText = dict.shareRecTextFull(summary, updateTimeStr, shareUrl);
@@ -1872,6 +2203,106 @@
     state.latestShareText = shareText;
     el.shareSummaryText.textContent = summary;
     el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    if (el.shareHaTimePill) {
+      el.shareHaTimePill.textContent = updateTimeStr
+        ? isEn
+          ? `HA: ${updateTimeStr}`
+          : `數據時間：${updateTimeStr}`
+        : "";
+    }
+
+    // Build gorgeous visual preview & PNG canvas payload
+    const bestSub = isEn
+      ? `95% ≤ ${bestP95} · Travel ~${formatDuration(fastestTotal.travel.travelMinutes, state.lang)} · Total ~${fastestTotalStr}`
+      : `95% 內 ${bestP95} · 車程約 ${formatDuration(fastestTotal.travel.travelMinutes, state.lang)} · 共約 ${fastestTotalStr}`;
+    const card1Data = sameHospital
+      ? {
+          highlight: true,
+          badge: dict.badgeBothFastestNearest,
+          statusKey: fastestTotal.status.key,
+          waitText: bestWait,
+          titleSize: "large",
+          title: hospPrimaryName(fastestTotal),
+          subLine: bestSub,
+          noteLine: dict.sameHospitalFastest,
+          noteStyle: "green",
+        }
+      : {
+          highlight: false,
+          badge: dict.badgeNearest,
+          statusKey: nearest.status.key,
+          waitText: nearWait,
+          titleSize: "large",
+          title: hospPrimaryName(nearest),
+          subLine: isEn
+            ? `95% ≤ ${nearP95} · Travel ~${formatDuration(nearest.travel.travelMinutes, state.lang)} · Total ~${nearestTotalStr}`
+            : `95% 內 ${nearP95} · 車程約 ${formatDuration(nearest.travel.travelMinutes, state.lang)} · 共約 ${nearestTotalStr}`,
+          noteLine: dict.distOnlyApprox(nearest.travel.distanceKm.toFixed(1)),
+          noteStyle: "neutral",
+        };
+    const card2Data = sameHospital
+      ? runnerUp
+        ? {
+            highlight: false,
+            badge: dict.badgeRunnerUp,
+            statusKey: runnerUp.status.key,
+            waitText: hospWaitText(runnerUp, "t45p50"),
+            titleSize: "large",
+            title: hospPrimaryName(runnerUp),
+            subLine: isEn
+              ? `95% ≤ ${hospWaitText(runnerUp, "t45p95")} · Travel ~${formatDuration(runnerUp.travel.travelMinutes, state.lang)} · Total ~${backupTotalStr}`
+              : `95% 內 ${hospWaitText(runnerUp, "t45p95")} · 車程約 ${formatDuration(runnerUp.travel.travelMinutes, state.lang)} · 共約 ${backupTotalStr}`,
+            noteLine:
+              extraMin > 0
+                ? dict.slowerBy(formatDuration(extraMin, state.lang))
+                : dict.sameAsFastestBackup,
+            noteStyle: "neutral",
+          }
+        : null
+      : {
+          highlight: true,
+          badge: dict.badgeFastest,
+          statusKey: fastestTotal.status.key,
+          waitText: bestWait,
+          titleSize: "large",
+          title: hospPrimaryName(fastestTotal),
+          subLine: bestSub,
+          noteLine:
+            savedMin > 0
+              ? dict.fasterBy(formatDuration(savedMin, state.lang))
+              : dict.similarToNearest,
+          noteStyle: savedMin > 0 ? "green" : "neutral",
+        };
+
+    state.latestShareCardData = {
+      mode: "rec",
+      locationName: locDisplayName,
+      updateTime: updateTimeStr,
+      card1: card1Data,
+      card2: card2Data,
+    };
+
+    if (el.shareCardVisual) {
+      const renderMini = (c) => {
+        if (!c) return "";
+        return `
+          <div class="share-mini-box ${c.highlight ? "is-best" : ""}">
+            <div class="share-mini-top">
+              <span class="share-mini-badge">${escapeHtml(c.badge)}</span>
+              <span class="status-pill status-${c.statusKey}"><span class="dot"></span>${escapeHtml(c.waitText)}</span>
+            </div>
+            <strong class="share-mini-title">${escapeHtml(c.title)}</strong>
+            <span class="share-mini-sub">${escapeHtml(c.subLine)}</span>
+            ${
+              c.noteLine
+                ? `<span class="share-savings-pill ${c.noteStyle === "green" ? "is-green" : ""}">${escapeHtml(c.noteLine)}</span>`
+                : ""
+            }
+          </div>
+        `;
+      };
+      el.shareCardVisual.innerHTML = renderMini(card1Data) + renderMini(card2Data);
+    }
 
     const cfg = window.HKRadarSupportConfig || { enabled: false };
     if (cfg.enabled) {
@@ -2116,6 +2547,8 @@
         }
 
         const isPinned = state.pinnedCodes.includes(h.code);
+        const existingAlert = window.HKRadarAlerts ? window.HKRadarAlerts.getAlertFor(h.code) : null;
+        const alertBtnText = existingAlert ? dict.alertBtnActive(fmtThrHrs(existingAlert.thresholdMin)) : "";
         const trend = window.HKRadarHistory
           ? window.HKRadarHistory.getHospitalTrend(h.code, h.t45p50Minutes)
           : null;
@@ -2162,6 +2595,7 @@
               <div class="card-top">
                 <div class="rank-and-region">
                   <button type="button" class="pin-btn ${isPinned ? "is-pinned" : ""}" data-pin-hosp="${escapeHtml(h.code)}" aria-pressed="${isPinned}" title="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}" aria-label="${escapeHtml(isPinned ? dict.pinTitleRemove : dict.pinTitleAdd)}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="${isPinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+                  <button type="button" class="alert-btn ${existingAlert ? "is-active" : ""}" data-alert-hosp="${escapeHtml(h.code)}" title="${escapeHtml(dict.alertBtnTitle)}" aria-label="${escapeHtml(dict.alertBtnTitle)}"><span aria-hidden="true">${existingAlert ? "🔔" : "🔕"}</span>${alertBtnText ? `<span class="alert-btn-txt">${escapeHtml(alertBtnText)}</span>` : ""}</button>
                   <span class="rank-badge">#${index + 1}</span>
                   ${isPinned ? `<span class="pinned-tag">${escapeHtml(dict.pinnedTag)}</span>` : ""}
                   <span class="region-tag">${escapeHtml(regionLabel)} · ${escapeHtml(districtLabel)}</span>
@@ -2472,6 +2906,154 @@
       }
     });
 
+    async function handleShareImage(btn, labelEl, cardData, shareText, eventName) {
+      if (!window.HKRadarShareCard || !cardData) return;
+      trackEvent(eventName, eventName);
+      const origText = labelEl ? labelEl.textContent : "";
+      if (btn) btn.disabled = true;
+      if (labelEl) labelEl.textContent = t().shareImageGenerating;
+      try {
+        const res = await window.HKRadarShareCard.shareOrDownload(cardData, {
+          lang: state.lang,
+          shareText,
+        });
+        if (res === "downloaded") showToast(t().toastShareImgSaved);
+        else if (res === "shared") showToast(t().toastShareImgDone);
+      } catch (_e) {
+        showToast(t().toastShareImgFail);
+      } finally {
+        if (btn) btn.disabled = false;
+        if (labelEl) labelEl.textContent = origText;
+      }
+    }
+
+    if (el.shareImageBtn) {
+      el.shareImageBtn.addEventListener("click", () =>
+        handleShareImage(
+          el.shareImageBtn,
+          el.shareImageLabel,
+          state.latestShareCardData,
+          state.latestShareText,
+          "event/share-image"
+        )
+      );
+    }
+
+    if (el.topShareImageBtn) {
+      el.topShareImageBtn.addEventListener("click", () =>
+        handleShareImage(
+          el.topShareImageBtn,
+          el.topShareImgLabel,
+          state.topShareCardData,
+          state.topShareText,
+          "event/share-image-top"
+        )
+      );
+    }
+
+    // Alerts UI bindings
+    if (el.alertTopBtn) {
+      el.alertTopBtn.addEventListener("click", () => {
+        trackEvent("event/alert-open-modal", "Open alert modal (top)");
+        openAlertModal();
+      });
+    }
+    if (el.closeAlertModal) {
+      el.closeAlertModal.addEventListener("click", closeAlertModal);
+    }
+    if (el.alertModal) {
+      el.alertModal.addEventListener("click", (e) => {
+        if (e.target === el.alertModal) {
+          closeAlertModal();
+          return;
+        }
+        const rmBtn = e.target.closest("[data-remove-alert]");
+        if (rmBtn && window.HKRadarAlerts) {
+          const code = rmBtn.getAttribute("data-remove-alert");
+          const hosp = state.hospitals.find((h) => h.code === code);
+          window.HKRadarAlerts.removeAlert(code);
+          renderActiveAlertsUI();
+          renderHospitalGrid(enrichHospitals());
+          showToast(t().toastAlertRemoved(hosp ? hospPrimaryName(hosp) : code));
+        }
+      });
+    }
+    if (el.thresholdPills) {
+      el.thresholdPills.addEventListener("click", (e) => {
+        const pill = e.target.closest(".threshold-pill");
+        if (!pill) return;
+        state.selectedAlertThreshold = Number(pill.dataset.threshold);
+        syncThresholdPillUI();
+      });
+    }
+    if (el.saveAlertBtn) {
+      el.saveAlertBtn.addEventListener("click", async () => {
+        if (!window.HKRadarAlerts) return;
+        const code = el.alertHospSelect.value;
+        if (!code) return;
+        const perm = await window.HKRadarAlerts.requestPermission();
+        const mins = state.selectedAlertThreshold;
+        const sound = el.alertSoundChk.checked;
+        window.HKRadarAlerts.upsertAlert(code, mins, sound);
+        trackEvent(`event/alert-set/${code}`, `Set alert ${code} <= ${mins}`);
+        const hosp = state.hospitals.find((h) => h.code === code);
+        const hName = hosp ? hospPrimaryName(hosp) : code;
+        const hrs = fmtThrHrs(mins);
+        renderActiveAlertsUI();
+        renderHospitalGrid(enrichHospitals());
+        showToast(
+          perm === "granted"
+            ? t().toastAlertSaved(hName, hrs)
+            : t().toastAlertSavedNoPerm(hName, hrs)
+        );
+        // Immediate check in case hospital is already <= threshold right now
+        window.HKRadarAlerts.evaluate(state.hospitals, {
+          lang: state.lang,
+          updateTime:
+            state.lang === "en" ? state.updateTimeEn || state.updateTime : state.updateTime || state.updateTimeEn,
+          onTriggered: (alert, h) => {
+            state.triggeredAlertQueue.unshift({ alert, hospital: h });
+            renderTriggeredAlertBanner();
+          },
+        });
+        renderActiveAlertsUI();
+      });
+    }
+    if (el.testAlertBtn) {
+      el.testAlertBtn.addEventListener("click", async () => {
+        if (!window.HKRadarAlerts) return;
+        trackEvent("event/alert-test", "Test alert notification");
+        const perm = await window.HKRadarAlerts.requestPermission();
+        await window.HKRadarAlerts.testNotification(state.lang);
+        showToast(perm === "granted" ? t().toastAlertTestOk : t().toastAlertTestDenied);
+      });
+    }
+    if (el.activeAlertsBar) {
+      el.activeAlertsBar.addEventListener("click", (e) => {
+        const rmBtn = e.target.closest("[data-remove-alert]");
+        if (rmBtn && window.HKRadarAlerts) {
+          const code = rmBtn.getAttribute("data-remove-alert");
+          const hosp = state.hospitals.find((h) => h.code === code);
+          window.HKRadarAlerts.removeAlert(code);
+          renderActiveAlertsUI();
+          renderHospitalGrid(enrichHospitals());
+          showToast(t().toastAlertRemoved(hosp ? hospPrimaryName(hosp) : code));
+          return;
+        }
+        if (e.target.closest("#manageAlertsInlineBtn")) {
+          openAlertModal();
+        }
+      });
+    }
+    if (el.triggeredAlertBanner) {
+      el.triggeredAlertBanner.addEventListener("click", (e) => {
+        if (e.target.closest("#dismissTriggeredAlertBtn")) {
+          state.triggeredAlertQueue.shift();
+          renderTriggeredAlertBanner();
+        }
+      });
+    }
+
     el.shareWhatsappBtn.addEventListener("click", () => {
       trackEvent("event/share-whatsapp", "Share WhatsApp");
     });
@@ -2672,9 +3254,20 @@
       if (e.key === "Escape" && !el.historyModal.classList.contains("hidden")) {
         closeHistoryModal();
       }
+      if (e.key === "Escape" && el.alertModal && !el.alertModal.classList.contains("hidden")) {
+        closeAlertModal();
+      }
     });
 
     el.hospitalGrid.addEventListener("click", (e) => {
+      const alertBtn = e.target.closest("[data-alert-hosp]");
+      if (alertBtn) {
+        const code = alertBtn.getAttribute("data-alert-hosp");
+        trackEvent(`event/alert-open-card/${code}`, `Open alert modal ${code}`);
+        openAlertModal(code);
+        return;
+      }
+
       const pinBtn = e.target.closest("[data-pin-hosp]");
       if (pinBtn) {
         const code = pinBtn.getAttribute("data-pin-hosp");
@@ -3014,6 +3607,7 @@
     }
     bindEvents();
     initPwa();
+    renderActiveAlertsUI();
     if (state.openSupportOnLoad && window.HKRadarSupportConfig?.enabled) {
       openSupportModal();
     }

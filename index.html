@@ -58,7 +58,7 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=2" />
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="./styles.css?v=20261223c" />
+  <link rel="stylesheet" href="./styles.css?v=20261223d" />
 </head>
 <body>
   <div class="app-shell">
@@ -88,6 +88,11 @@
             </svg>
             <span id="refreshBtnLabel">立即更新</span>
           </button>
+          <button type="button" class="btn btn-icon btn-alert-top" id="alertTopBtn" aria-label="降時提醒 / Alerts" title="設定輪候降時提醒">
+            <span aria-hidden="true">🔔</span>
+            <span id="alertTopLabel">提醒</span>
+            <span class="alert-count-badge hidden" id="alertTopCount">0</span>
+          </button>
           <button type="button" class="btn btn-icon btn-support-top" id="supportTopBtn" aria-label="支持開發者 / Support" title="支持維持零廣告運作">
             <span aria-hidden="true">☕</span>
             <span id="supportTopLabel">支持</span>
@@ -116,6 +121,7 @@
             <span class="local-fetch-time" id="localFetchTime"></span>
             <div class="top-share-actions hidden" id="topShareActions">
               <a href="https://wa.me/" id="topShareWhatsapp" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-xs">📤 <span id="topShareWaLabel">WhatsApp 分享</span></a>
+              <button type="button" id="topShareImageBtn" class="btn btn-share-img btn-xs">🖼️ <span id="topShareImgLabel">靚圖卡</span></button>
               <button type="button" id="topShareCopy" class="btn btn-secondary btn-xs"><span id="topShareCopyLabel">複製概況</span></button>
             </div>
           </div>
@@ -152,6 +158,10 @@
 
         <div class="history-status-bar hidden" id="historyStatusBar" role="status"></div>
       </section>
+
+      <!-- 已觸發降時提醒橫額 & 監察中提醒列 -->
+      <div class="triggered-alert-banner hidden" id="triggeredAlertBanner" role="alert"></div>
+      <div class="active-alerts-bar hidden" id="activeAlertsBar" role="status"></div>
 
       <!-- 我喺邊區？定位與智能比較 -->
       <section class="location-panel card" aria-label="我喺邊區及就診時間比較">
@@ -203,16 +213,24 @@
         <!-- 分享時刻 + 輕量情境打賞 -->
         <div class="post-rec-strip hidden" id="postRecStrip">
           <div class="share-moment-card">
-            <div class="share-moment-text">
-              <span class="share-card-label" id="shareCardLabel">📤 轉發呢個就醫比較結果</span>
-              <p class="share-summary-text" id="shareSummaryText"></p>
+            <div class="share-card-head">
+              <div class="share-card-brand">
+                <img src="./assets/icon-192.png?v=2" alt="" class="share-mini-icon" width="24" height="24" />
+                <span class="share-card-label" id="shareCardLabel">📤 轉發呢個就醫比較結果</span>
+              </div>
+              <span class="share-ha-pill" id="shareHaTimePill"></span>
             </div>
+            <div class="share-visual-grid" id="shareCardVisual"></div>
+            <p class="share-summary-text sr-only" id="shareSummaryText"></p>
             <div class="share-moment-actions">
               <a href="https://wa.me/" id="shareWhatsappBtn" target="_blank" rel="noopener noreferrer" class="btn btn-whatsapp btn-sm">
                 <span id="shareWhatsappLabel">WhatsApp 轉發</span>
               </a>
+              <button type="button" id="shareImageBtn" class="btn btn-share-img btn-sm">
+                <span id="shareImageLabel">🖼️ 分享靚圖卡</span>
+              </button>
               <button type="button" id="shareCopyBtn" class="btn btn-secondary btn-sm">
-                <span id="shareCopyLabel">複製連結</span>
+                <span id="shareCopyLabel">複製結果</span>
               </button>
             </div>
           </div>
@@ -354,6 +372,49 @@
     </div>
   </div>
 
+  <!-- 輪候降時提醒彈窗 -->
+  <div class="modal-backdrop hidden" id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="alertModalTitle">🔔 設定輪候降時提醒</h3>
+          <p class="modal-sub" id="alertModalSub">輪候時間跌至目標以下即自動通知你，唔使不斷手動重整</p>
+        </div>
+        <button type="button" class="modal-close" id="closeAlertModal" aria-label="關閉">×</button>
+      </div>
+      <div class="modal-body" id="alertModalBody">
+        <div class="alert-form-group">
+          <label for="alertHospSelect" class="alert-field-label" id="alertHospLabel">選擇醫院</label>
+          <select id="alertHospSelect" class="select-input"></select>
+        </div>
+        <div class="alert-form-group">
+          <span class="alert-field-label" id="alertThresholdLabel">當次緊急／非緊急中位輪候跌至</span>
+          <div class="threshold-pills" id="thresholdPills">
+            <button type="button" class="threshold-pill" data-threshold="60">≤ 1 小時</button>
+            <button type="button" class="threshold-pill is-active" data-threshold="90">≤ 1.5 小時</button>
+            <button type="button" class="threshold-pill" data-threshold="120">≤ 2 小時</button>
+            <button type="button" class="threshold-pill" data-threshold="150">≤ 2.5 小時</button>
+          </div>
+        </div>
+        <label class="alert-sound-row">
+          <input type="checkbox" id="alertSoundChk" checked />
+          <span id="alertSoundLabel">跌穿時同時播放柔和提示音</span>
+        </label>
+        <div class="alert-form-actions">
+          <button type="button" class="btn btn-primary" id="saveAlertBtn">🔔 啟用提醒</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="testAlertBtn">測試通知</button>
+        </div>
+        <div class="active-alerts-section" id="activeAlertsSection">
+          <h4 id="activeAlertsTitle">現正監察中</h4>
+          <div id="activeAlertsList" class="active-alerts-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <p class="modal-note alert-privacy-note" id="alertModalNote">💡 零帳號私隱設計：保持分頁或主畫面 App 開啟，每 5 分鐘自動檢查並發出系統通知（不會將選擇傳送至伺服器）。</p>
+      </div>
+    </div>
+  </div>
+
   <!-- 歷史輪候走勢彈窗 -->
   <div class="modal-backdrop hidden" id="historyModal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
     <div class="modal-card modal-card-wide">
@@ -388,10 +449,12 @@
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script src="./vendor/leaflet/leaflet.js"></script>
-  <script src="./support-config.js?v=20261223c"></script>
-  <script src="./hospitals.js?v=20261223c"></script>
-  <script src="./history.js?v=20261223c"></script>
-  <script src="./map.js?v=20261223c"></script>
-  <script src="./app.js?v=20261223c"></script>
+  <script src="./support-config.js?v=20261223d"></script>
+  <script src="./hospitals.js?v=20261223d"></script>
+  <script src="./history.js?v=20261223d"></script>
+  <script src="./alerts.js?v=20261223d"></script>
+  <script src="./share-card.js?v=20261223d"></script>
+  <script src="./map.js?v=20261223d"></script>
+  <script src="./app.js?v=20261223d"></script>
 </body>
 </html>

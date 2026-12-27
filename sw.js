@@ -9,16 +9,18 @@
  * - Same-origin static assets (CSS/JS/icons/vendor) use Stale-While-Revalidate.
  */
 
-const CACHE_NAME = "hk-ae-radar-v4";
+const CACHE_NAME = "hk-ae-radar-v5";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=20261223c",
-  "./app.js?v=20261223c",
-  "./history.js?v=20261223c",
-  "./hospitals.js?v=20261223c",
-  "./map.js?v=20261223c",
-  "./support-config.js?v=20261223c",
+  "./styles.css?v=20261223d",
+  "./app.js?v=20261223d",
+  "./alerts.js?v=20261223d",
+  "./share-card.js?v=20261223d",
+  "./history.js?v=20261223d",
+  "./hospitals.js?v=20261223d",
+  "./map.js?v=20261223d",
+  "./support-config.js?v=20261223d",
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
@@ -124,4 +126,23 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          if ("focus" in client) {
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow("./");
+        }
+        return undefined;
+      })
+  );
 });
