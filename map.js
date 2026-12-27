@@ -381,8 +381,12 @@ window.HKRadarMap = (function () {
 
       const isNarrow = window.innerWidth <= 520;
       marker.bindPopup(buildPopupHtml(h, ctx), {
-        maxWidth: isNarrow ? 260 : 315,
-        minWidth: isNarrow ? 215 : 255,
+        maxWidth: isNarrow ? 255 : 315,
+        minWidth: isNarrow ? 210 : 255,
+        autoPan: true,
+        keepInView: true,
+        autoPanPaddingTopLeft: L.point(12, 16),
+        autoPanPaddingBottomRight: L.point(12, 24),
       });
 
       marker.addTo(hospitalLayer);

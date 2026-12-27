@@ -1925,7 +1925,14 @@
             titleSize: "medium",
             title: fList.map(hospShortDisplay).join(sep),
             subLine: isEn ? `95% seen: ≤ ${hospWaitText(fList[0], "t45p95")}` : `大部份 (95%)：${hospWaitText(fList[0], "t45p95")} 內`,
-            noteLine: isEn ? `${fList.length} hospital(s) tied shortest` : `共 ${fList.length} 間醫院並列最短`,
+            noteLine:
+              fList.length === 1
+                ? isEn
+                  ? "Shortest wait in Hong Kong"
+                  : "全港最短輪候醫院"
+                : isEn
+                ? `${fList.length} hospitals tied shortest`
+                : `共 ${fList.length} 間醫院並列最短`,
             noteStyle: "green",
           },
           card2: {
@@ -1936,7 +1943,14 @@
             titleSize: "medium",
             title: sList.map(hospShortDisplay).join(sep),
             subLine: isEn ? `95% seen: ≤ ${hospWaitText(sList[0], "t45p95")}` : `大部份 (95%)：${hospWaitText(sList[0], "t45p95")} 內`,
-            noteLine: isEn ? `${sList.length} hospital(s) tied longest` : `共 ${sList.length} 間醫院並列最長`,
+            noteLine:
+              sList.length === 1
+                ? isEn
+                  ? "Longest wait in Hong Kong"
+                  : "全港最長輪候醫院"
+                : isEn
+                ? `${sList.length} hospitals tied longest`
+                : `共 ${sList.length} 間醫院並列最長`,
             noteStyle: "neutral",
           },
         };
@@ -3298,7 +3312,7 @@
   function parseAlsSuggestions(json, explicitSubmit) {
     const rawList = Array.isArray(json?.SuggestedAddress) ? json.SuggestedAddress : [];
     const seen = new Set();
-    const minScore = explicitSubmit ? 45 : 52;
+    const minScore = 58;
     const out = [];
 
     for (const entry of rawList) {
@@ -3306,7 +3320,7 @@
       if (!prem) continue;
       const score = parseFloat(entry?.ValidationInformation?.Score || "0");
       if (Number.isFinite(score) && score < minScore) {
-        if (!(explicitSubmit && out.length === 0 && score >= 45)) continue;
+        continue;
       }
 
       const geoRaw = prem.GeospatialInformation;

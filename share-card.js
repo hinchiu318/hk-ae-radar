@@ -208,11 +208,11 @@ window.HKRadarShareCard = (function () {
       }
     }
 
-    // Two visual cards
+    // Two visual cards (uniform height with non-overlapping vertical flow)
     const drawOptionCard = (y, card) => {
       const x = 64;
       const w = SIZE - 128;
-      const h = card.highlight ? 302 : 262;
+      const h = 288;
       const st = STATUS_COLORS[card.statusKey] || STATUS_COLORS.unknown;
 
       ctx.save();
@@ -232,7 +232,7 @@ window.HKRadarShareCard = (function () {
       ctx.restore();
 
       // Badge top-left
-      drawPill(ctx, x + 34, y + 28, card.badge, {
+      drawPill(ctx, x + 34, y + 26, card.badge, {
         bg: card.highlight ? "rgba(14, 165, 233, 0.26)" : "rgba(148, 163, 184, 0.16)",
         border: card.highlight ? "rgba(56, 189, 248, 0.7)" : "rgba(148, 163, 184, 0.35)",
         color: card.highlight ? "#e0f2fe" : "#e2e8f0",
@@ -246,7 +246,7 @@ window.HKRadarShareCard = (function () {
       ctx.font = `800 24px ${FONT}`;
       const waitW = ctx.measureText(card.waitText).width + 66;
       ctx.restore();
-      drawPill(ctx, x + w - 34 - waitW, y + 28, card.waitText, {
+      drawPill(ctx, x + w - 34 - waitW, y + 26, card.waitText, {
         bg: st.bg,
         border: st.border,
         color: st.text,
@@ -256,43 +256,47 @@ window.HKRadarShareCard = (function () {
         h: 46,
       });
 
-      // Title (hospital name or list)
+      // Title (hospital name or list) with explicit flow offset
       ctx.fillStyle = "#f8fafc";
       ctx.textBaseline = "top";
+      let afterTitleY = y + 150;
       if (card.titleSize === "large") {
-        ctx.font = `800 46px ${FONT}`;
+        ctx.font = `800 44px ${FONT}`;
         const lines = wrapLines(ctx, card.title, w - 68, 1);
-        ctx.fillText(lines[0] || "", x + 34, y + 96);
+        ctx.fillText(lines[0] || "", x + 34, y + 92);
+        afterTitleY = y + 152;
       } else {
-        ctx.font = `700 32px ${FONT}`;
+        ctx.font = `700 30px ${FONT}`;
         const lines = wrapLines(ctx, card.title, w - 68, 2);
-        lines.forEach((ln, idx) => ctx.fillText(ln, x + 34, y + 98 + idx * 42));
+        lines.forEach((ln, idx) => ctx.fillText(ln, x + 34, y + 92 + idx * 38));
+        afterTitleY = y + 92 + lines.length * 38 + 10;
       }
 
-      // Meta line
+      // Meta line (always sits well above noteLine pill at y + 220)
       if (card.subLine) {
         ctx.fillStyle = "#cbd5e1";
-        ctx.font = `600 24px ${FONT}`;
-        ctx.fillText(card.subLine, x + 34, y + (card.titleSize === "large" ? 162 : 196));
+        ctx.font = `600 23px ${FONT}`;
+        const subY = Math.min(afterTitleY, y + 182);
+        ctx.fillText(card.subLine, x + 34, subY);
       }
 
       // Highlight savings / comparison pill
       if (card.noteLine) {
-        drawPill(ctx, x + 34, y + h - 76, card.noteLine, {
+        drawPill(ctx, x + 34, y + h - 68, card.noteLine, {
           bg: card.noteStyle === "green" ? "rgba(16, 185, 129, 0.18)" : "rgba(148, 163, 184, 0.14)",
           border: card.noteStyle === "green" ? "rgba(52, 211, 153, 0.5)" : "rgba(148, 163, 184, 0.3)",
           color: card.noteStyle === "green" ? "#a7f3d0" : "#e2e8f0",
-          font: `700 22px ${FONT}`,
+          font: `700 21px ${FONT}`,
           padX: 20,
-          h: 46,
+          h: 44,
         });
       }
 
       return h;
     };
 
-    const h1 = drawOptionCard(292, payload.card1);
-    const y2 = 292 + h1 + 26;
+    const h1 = drawOptionCard(290, payload.card1);
+    const y2 = 290 + h1 + 24;
     const h2 = payload.card2 ? drawOptionCard(y2, payload.card2) : 0;
 
     // Distribution bar in citywide mode
