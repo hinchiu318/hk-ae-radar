@@ -672,8 +672,6 @@
     recFastestCard: document.getElementById("recFastestCard"),
     postRecStrip: document.getElementById("postRecStrip"),
     shareCardLabel: document.getElementById("shareCardLabel"),
-    shareHaTimePill: document.getElementById("shareHaTimePill"),
-    shareCardVisual: document.getElementById("shareCardVisual"),
     shareSummaryText: document.getElementById("shareSummaryText"),
     shareWhatsappBtn: document.getElementById("shareWhatsappBtn"),
     shareWhatsappLabel: document.getElementById("shareWhatsappLabel"),
@@ -2203,15 +2201,8 @@
     state.latestShareText = shareText;
     el.shareSummaryText.textContent = summary;
     el.shareWhatsappBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
-    if (el.shareHaTimePill) {
-      el.shareHaTimePill.textContent = updateTimeStr
-        ? isEn
-          ? `HA: ${updateTimeStr}`
-          : `數據時間：${updateTimeStr}`
-        : "";
-    }
 
-    // Build gorgeous visual preview & PNG canvas payload
+    // Build gorgeous 1080×1080 PNG canvas payload (no duplicate in-page cards)
     const bestSub = isEn
       ? `95% ≤ ${bestP95} · Travel ~${formatDuration(fastestTotal.travel.travelMinutes, state.lang)} · Total ~${fastestTotalStr}`
       : `95% 內 ${bestP95} · 車程約 ${formatDuration(fastestTotal.travel.travelMinutes, state.lang)} · 共約 ${fastestTotalStr}`;
@@ -2281,28 +2272,6 @@
       card1: card1Data,
       card2: card2Data,
     };
-
-    if (el.shareCardVisual) {
-      const renderMini = (c) => {
-        if (!c) return "";
-        return `
-          <div class="share-mini-box ${c.highlight ? "is-best" : ""}">
-            <div class="share-mini-top">
-              <span class="share-mini-badge">${escapeHtml(c.badge)}</span>
-              <span class="status-pill status-${c.statusKey}"><span class="dot"></span>${escapeHtml(c.waitText)}</span>
-            </div>
-            <strong class="share-mini-title">${escapeHtml(c.title)}</strong>
-            <span class="share-mini-sub">${escapeHtml(c.subLine)}</span>
-            ${
-              c.noteLine
-                ? `<span class="share-savings-pill ${c.noteStyle === "green" ? "is-green" : ""}">${escapeHtml(c.noteLine)}</span>`
-                : ""
-            }
-          </div>
-        `;
-      };
-      el.shareCardVisual.innerHTML = renderMini(card1Data) + renderMini(card2Data);
-    }
 
     const cfg = window.HKRadarSupportConfig || { enabled: false };
     if (cfg.enabled) {

@@ -2473,21 +2473,15 @@ body {
 
 .share-moment-card {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: linear-gradient(145deg, var(--surface), var(--surface-alt));
-  border: 1.5px solid rgba(2, 132, 199, 0.28);
-  box-shadow: var(--shadow-sm);
-}
-
-.share-card-head {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
 }
 
 .share-card-brand {
@@ -2496,99 +2490,10 @@ body {
   gap: 8px;
 }
 
-.share-mini-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-}
-
 .share-card-label {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: var(--text);
-}
-
-.share-ha-pill {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-subtle);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 2px 9px;
-  border-radius: 999px;
-}
-
-.share-visual-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.share-mini-box {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 11px 13px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  min-width: 0;
-}
-
-.share-mini-box.is-best {
-  border-color: var(--primary);
-  background: linear-gradient(180deg, var(--primary-soft), var(--surface) 65%);
-}
-
-.share-mini-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.share-mini-badge {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: var(--text-muted);
-}
-
-.share-mini-box.is-best .share-mini-badge {
-  color: var(--primary);
-}
-
-.share-mini-title {
-  font-size: 0.98rem;
-  font-weight: 800;
-  color: var(--text);
-  line-height: 1.3;
-}
-
-.share-mini-sub {
-  font-size: 0.74rem;
-  color: var(--text-subtle);
-  line-height: 1.35;
-}
-
-.share-savings-pill {
-  display: inline-flex;
-  align-self: flex-start;
-  margin-top: 2px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  background: var(--surface-alt);
   color: var(--text-muted);
-  border: 1px solid var(--border);
-}
-
-.share-savings-pill.is-green {
-  background: var(--green-soft);
-  color: var(--green);
-  border-color: var(--green-border);
 }
 
 .share-moment-actions {
@@ -2891,9 +2796,6 @@ body {
 }
 
 @media (max-width: 720px) {
-  .share-visual-grid {
-    grid-template-columns: 1fr;
-  }
   .threshold-pills {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
