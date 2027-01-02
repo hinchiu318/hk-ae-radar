@@ -35,6 +35,9 @@ REQUEST_TIMEOUT_SECONDS = 15
 HKO_TIMEOUT_SECONDS = 8
 MAX_RETRIES = 2
 DEFAULT_HALF_LIFE_DAYS = 21.0
+COLD_TEMP_THRESHOLD_C = 15
+HOT_TEMP_THRESHOLD_C = 28
+MIN_WEATHER_HOURS_PER_BAND = 12
 
 # 18 public hospitals TC name -> 3-letter code
 CODE_BY_TC: dict[str, str] = {
@@ -309,9 +312,20 @@ def compute_baseline(
         }
         for code in ALL_CODES
     }
+    city_wx_buckets: dict[str, list[tuple[int, float]]] = {
+        "cold": [],
+        "warm": [],
+        "hot": [],
+    }
+    hosp_wx_buckets: dict[str, dict[str, list[tuple[int, float]]]] = {
+        code: {"cold": [], "warm": [], "hot": []}
+        for code in ALL_CODES
+    }
 
     temp_snapshots = 0
     cold_hours = 0
+    warm_hours = 0
+    hot_hours = 0
     latest_wx: dict[str, Any] | None = None
 
     for snap in snapshots:
@@ -326,23 +340,47 @@ def compute_baseline(
             continue
 
         weight = math.pow(0.5, age_days / hl)
+        active_bands: list[str] = []
         wx = snap.get("wx")
         if isinstance(wx, dict):
-            if isinstance(wx.get("temp"), (int, float)):
+            temp = wx.get("temp")
+            has_temp = isinstance(temp, (int, float))
+            if has_temp:
                 temp_snapshots += 1
             warns = wx.get("warns") if isinstance(wx.get("warns"), list) else []
-            if (isinstance(wx.get("temp"), (int, float)) and wx["temp"] <= 15) or ("WCOLD" in warns):
+            is_cold = (has_temp and temp <= COLD_TEMP_THRESHOLD_C) or ("WCOLD" in warns)
+            is_warm = has_temp and temp > COLD_TEMP_THRESHOLD_C and ("WCOLD" not in warns)
+            is_hot = (has_temp and temp >= HOT_TEMP_THRESHOLD_C) or ("WHOT" in warns)
+            if is_cold:
                 cold_hours += 1
+                active_bands.append("cold")
+            if is_warm:
+                warm_hours += 1
+                active_bands.append("warm")
+            if is_hot:
+                hot_hours += 1
+                active_bands.append("hot")
             latest_wx = wx
 
         day_type = "weekend" if snap.get("isOffday") else "weekday"
         hosp_map = snap.get("h", {})
+        snap_p50_vals: list[int] = []
         for code, vals in hosp_map.items():
             if code not in buckets:
                 continue
             p50 = vals.get("p50")
             if isinstance(p50, (int, float)):
-                buckets[code][day_type][hr].append((int(p50), weight))
+                p50_int = int(p50)
+                buckets[code][day_type][hr].append((p50_int, weight))
+                if active_bands:
+                    snap_p50_vals.append(p50_int)
+                    for band in active_bands:
+                        hosp_wx_buckets[code][band].append((p50_int, weight))
+
+        if active_bands and snap_p50_vals:
+            city_avg = round(sum(snap_p50_vals) / len(snap_p50_vals))
+            for band in active_bands:
+                city_wx_buckets[band].append((city_avg, weight))
 
     hospitals_out: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
     for code in ALL_CODES:
@@ -356,6 +394,36 @@ def compute_baseline(
                         "avg": weighted_mean(pairs),
                         "n": len(pairs),
                     }
+
+    city_wx_out: dict[str, dict[str, Any]] = {}
+    for band in ("cold", "warm", "hot"):
+        pairs = city_wx_buckets[band]
+        if pairs:
+            city_wx_out[band] = {
+                "med": weighted_median(pairs),
+                "avg": weighted_mean(pairs),
+                "hours": len(pairs),
+            }
+        else:
+            city_wx_out[band] = {
+                "med": None,
+                "avg": None,
+                "hours": 0,
+            }
+
+    hosp_wx_out: dict[str, dict[str, dict[str, Any]]] = {}
+    for code in ALL_CODES:
+        band_map: dict[str, dict[str, Any]] = {}
+        for band in ("cold", "warm", "hot"):
+            pairs = hosp_wx_buckets[code][band]
+            if pairs:
+                band_map[band] = {
+                    "med": weighted_median(pairs),
+                    "avg": weighted_mean(pairs),
+                    "n": len(pairs),
+                }
+        if band_map:
+            hosp_wx_out[code] = band_map
 
     return {
         "schemaVersion": 1,
@@ -373,7 +441,20 @@ def compute_baseline(
         "weatherSummary": {
             "tempSnapshots": temp_snapshots,
             "coldHours": cold_hours,
+            "warmHours": warm_hours,
+            "hotHours": hot_hours,
             "latestWx": latest_wx,
+        },
+        "weatherComparison": {
+            "coldThresholdC": COLD_TEMP_THRESHOLD_C,
+            "hotThresholdC": HOT_TEMP_THRESHOLD_C,
+            "minHoursPerBand": MIN_WEATHER_HOURS_PER_BAND,
+            "ready": (
+                len(city_wx_buckets["cold"]) >= MIN_WEATHER_HOURS_PER_BAND
+                and len(city_wx_buckets["warm"]) >= MIN_WEATHER_HOURS_PER_BAND
+            ),
+            "citywide": city_wx_out,
+            "hospitals": hosp_wx_out,
         },
         "hospitals": hospitals_out,
     }
