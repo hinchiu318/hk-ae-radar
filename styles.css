@@ -2173,8 +2173,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-height: 70vh;
+  max-height: 74vh;
   overflow-y: auto;
+}
+
+.modal-body > * {
+  flex-shrink: 0;
 }
 
 .tip-setup-hint {
@@ -3290,7 +3294,9 @@ body {
 
 .hist-chart-wrap {
   width: 100%;
+  flex-shrink: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface-alt);
