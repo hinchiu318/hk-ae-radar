@@ -9,18 +9,18 @@
  * - Same-origin static assets (CSS/JS/icons/vendor) use Stale-While-Revalidate.
  */
 
-const CACHE_NAME = "hk-ae-radar-v7";
+const CACHE_NAME = "hk-ae-radar-v8";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=20261227b",
-  "./app.js?v=20261227b",
-  "./alerts.js?v=20261227b",
-  "./share-card.js?v=20261227b",
-  "./history.js?v=20261227b",
-  "./hospitals.js?v=20261227b",
-  "./map.js?v=20261227b",
-  "./support-config.js?v=20261227b",
+  "./styles.css?v=20270102a",
+  "./app.js?v=20270102a",
+  "./alerts.js?v=20270102a",
+  "./share-card.js?v=20270102a",
+  "./history.js?v=20270102a",
+  "./hospitals.js?v=20270102a",
+  "./map.js?v=20270102a",
+  "./support-config.js?v=20270102a",
   "./manifest.webmanifest",
   "./assets/icon-192.png",
   "./assets/icon-512.png",

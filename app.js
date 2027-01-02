@@ -266,7 +266,7 @@
       histCityBusy: (h) => `今日呢個鐘全港整體比平時忙約 ${h} 小時`,
       histCityNormal: "今日呢個鐘全港整體輪候與平時相若",
       histCitySub: (n, hr, isWe) =>
-        `對照 ${isWe ? "週末／假期" : "平日"} ${String(hr).padStart(2, "0")}:00 中位數（${n} 間醫院）`,
+        `對照平時${isWe ? "週末／假期" : "平日"} ${String(hr).padStart(2, "0")}:00（${n} 間醫院）`,
       histQuieterBy: (h) => `比平時靜 ${h} 小時`,
       histBusierBy: (h) => `比平時忙 ${h} 小時`,
       histSameAsUsual: "與平時相若",
@@ -528,7 +528,7 @@
       histCityBusy: (h) => `Citywide A&E is ~${h} hr busier than usual right now`,
       histCityNormal: "Citywide A&E waits are close to usual right now",
       histCitySub: (n, hr, isWe) =>
-        `vs ${isWe ? "weekend/holiday" : "weekday"} ${String(hr).padStart(2, "0")}:00 median (${n} hospitals)`,
+        `vs usual ${isWe ? "weekend/holiday" : "weekday"} ${String(hr).padStart(2, "0")}:00 (${n} hospitals)`,
       histQuieterBy: (h) => `${h}h quieter than usual`,
       histBusierBy: (h) => `${h}h busier than usual`,
       histSameAsUsual: "Close to usual",
@@ -1782,10 +1782,28 @@
   function renderHistoryStatusBar(enriched) {
     if (!el.historyStatusBar || !window.HKRadarHistory) return;
     const dict = t();
+    const isEn = state.lang === "en";
     const sum = window.HKRadarHistory.getCitywideSummary(enriched);
     if (!sum || (!sum.ready && sum.snapshotCount < 2)) {
       el.historyStatusBar.classList.add("hidden");
       return;
+    }
+
+    const wx = window.HKRadarHistory.getLatestWeather
+      ? window.HKRadarHistory.getLatestWeather()
+      : null;
+    let wxChip = "";
+    if (wx && typeof wx.temp === "number") {
+      const warns = Array.isArray(wx.warns) ? wx.warns : [];
+      let warnTxt = "";
+      if (warns.includes("WCOLD")) {
+        warnTxt = isEn ? " · ❄️ Cold" : " · ❄️ 寒冷";
+      } else if (warns.includes("WHOT")) {
+        warnTxt = isEn ? " · 🔥 Hot" : " · 🔥 酷熱";
+      }
+      wxChip = `<span class="hist-wx-pill">🌡️ ${escapeHtml(String(wx.temp))}°C${escapeHtml(
+        warnTxt
+      )}</span>`;
     }
 
     if (sum.ready) {
@@ -1804,22 +1822,23 @@
       }
       const sub = dict.histCitySub(sum.comparedCount, sum.hktHour, sum.dayType === "weekend");
       const demoTag = sum.isDemo
-        ? `<span class="hist-comp-pill is-collecting">${state.lang === "en" ? "Preview" : "預覽"}</span>`
+        ? `<span class="hist-comp-pill is-collecting">${isEn ? "Preview" : "預覽"}</span>`
         : "";
       el.historyStatusBar.innerHTML = `
         <div class="hist-bar-left">
           <span class="hist-comp-pill ${cls}">${escapeHtml(pill)}</span>
           <strong>${escapeHtml(msg)}</strong>
+          ${wxChip}
           ${demoTag}
         </div>
         <span class="hist-bar-sub">${escapeHtml(sub)}</span>
       `;
     } else {
-      el.historyStatusBar.innerHTML = dict.histCollectingBar(
+      el.historyStatusBar.innerHTML = `${dict.histCollectingBar(
         sum.snapshotCount,
         sum.daysCollected,
         sum.targetDays
-      );
+      )}${wxChip}`;
     }
     el.historyStatusBar.classList.remove("hidden");
   }

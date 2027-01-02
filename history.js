@@ -340,6 +340,206 @@ window.HKRadarHistory = (function () {
     return "hm-red";
   }
 
+  function getLatestWeather() {
+    const fromBase = state.baseline?.weatherSummary?.latestWx;
+    if (fromBase && typeof fromBase === "object") return fromBase;
+    for (let i = state.snapshots.length - 1; i >= 0; i--) {
+      const wx = state.snapshots[i]?.wx;
+      if (wx && typeof wx === "object") return wx;
+    }
+    return null;
+  }
+
+  function renderWeatherCompareHtml(hospital, trend, ctx) {
+    const { lang = "zh", escapeHtml, formatDuration } = ctx;
+    const isEn = lang === "en";
+    const wc = state.baseline?.weatherComparison || null;
+    const wxSum = state.baseline?.weatherSummary || null;
+    const latestWx = getLatestWeather();
+
+    const coldThresh = Number.isFinite(wc?.coldThresholdC) ? wc.coldThresholdC : 15;
+    const hotThresh = Number.isFinite(wc?.hotThresholdC) ? wc.hotThresholdC : 28;
+    const minHrs = Number.isFinite(wc?.minHoursPerBand) ? wc.minHoursPerBand : 12;
+
+    const coldHrs = Number(wc?.citywide?.cold?.hours ?? wxSum?.coldHours ?? 0);
+    const warmHrs = Number(
+      wc?.citywide?.warm?.hours ??
+        wxSum?.warmHours ??
+        Math.max(0, (wxSum?.tempSnapshots || 0) - coldHrs)
+    );
+
+    let nowBadge = "";
+    if (latestWx && typeof latestWx.temp === "number") {
+      const warns = Array.isArray(latestWx.warns) ? latestWx.warns : [];
+      let warnTxt = "";
+      if (warns.includes("WCOLD")) {
+        warnTxt = isEn ? " · ❄️ Cold Warning" : " · ❄️ 寒冷警告";
+      } else if (warns.includes("WHOT")) {
+        warnTxt = isEn ? " · 🔥 Very Hot Warning" : " · 🔥 酷熱警告";
+      }
+      nowBadge = `<span class="hist-wx-now">🌡️ ${escapeHtml(
+        `${isEn ? "HKO Now" : "現時天文台"} ${latestWx.temp}°C`
+      )}${escapeHtml(warnTxt)}</span>`;
+    }
+
+    const hWx = wc?.hospitals?.[hospital.code] || null;
+    const realReady = Boolean(
+      wc?.ready && hWx?.cold?.med != null && hWx?.warm?.med != null
+    );
+
+    const buildBarRow = (label, minutes, maxBarMin, barCls, extraNote) => {
+      const pct = Math.max(12, Math.min(100, Math.round((minutes / maxBarMin) * 100)));
+      return `
+        <div class="hist-wx-row">
+          <span class="hist-wx-row-label">${escapeHtml(label)}</span>
+          <div class="hist-wx-bar-track">
+            <div class="hist-wx-bar-fill ${barCls}" style="width: ${pct}%"></div>
+          </div>
+          <span class="hist-wx-row-val"><strong>${escapeHtml(
+            formatDuration(minutes, lang)
+          )}</strong>${extraNote ? ` <small>${escapeHtml(extraNote)}</small>` : ""}</span>
+        </div>
+      `;
+    };
+
+    let bodyHtml = "";
+    if (realReady) {
+      const coldMed = hWx.cold.med;
+      const warmMed = hWx.warm.med;
+      const showHot = Boolean(hWx.hot && hWx.hot.n >= minHrs && hWx.hot.med != null);
+      const maxBarMin = Math.max(coldMed, warmMed, showHot ? hWx.hot.med : 0, 120);
+      const diff = coldMed - warmMed;
+      const absH = formatHoursNum(Math.abs(diff));
+
+      let takeaway = isEn
+        ? "Cold and warm weather wait times are roughly similar here."
+        : "呢間醫院凍天同暖天輪候時間大致相若。";
+      if (diff >= 20) {
+        takeaway = isEn
+          ? `On cold days, this A&E typically takes ~${absH} hr longer than warm days.`
+          : `呢間醫院凍天一般比暖天多等約 ${absH} 小時。`;
+      } else if (diff <= -20) {
+        takeaway = isEn
+          ? `On cold days, this A&E typically moves ~${absH} hr faster than warm days.`
+          : `呢間醫院凍天一般比暖天快約 ${absH} 小時。`;
+      }
+
+      const cityCold = wc?.citywide?.cold?.med;
+      const cityWarm = wc?.citywide?.warm?.med;
+      const cityLine =
+        cityCold != null && cityWarm != null
+          ? `<div class="hist-wx-city-note">${escapeHtml(
+              isEn
+                ? `All 18 hospitals: Cold ~${formatDuration(cityCold, lang)} vs Warm ~${formatDuration(cityWarm, lang)}`
+                : `全港 18 間整體：凍天一般約 ${formatDuration(cityCold, lang)} vs 暖天一般約 ${formatDuration(cityWarm, lang)}`
+            )}</div>`
+          : "";
+
+      bodyHtml = `
+        <div class="hist-wx-bars">
+          ${buildBarRow(
+            isEn ? `🥶 Cold (≤ ${coldThresh}°C)` : `🥶 凍天（≤ ${coldThresh}°C）`,
+            coldMed,
+            maxBarMin,
+            "is-cold",
+            isEn ? `(${hWx.cold.n} hrs)` : `（${hWx.cold.n} 小時）`
+          )}
+          ${buildBarRow(
+            isEn ? `☀️ Warm (≥ ${coldThresh + 1}°C)` : `☀️ 暖天（≥ ${coldThresh + 1}°C）`,
+            warmMed,
+            maxBarMin,
+            "is-warm",
+            isEn ? `(${hWx.warm.n} hrs)` : `（${hWx.warm.n} 小時）`
+          )}
+          ${
+            showHot
+              ? buildBarRow(
+                  isEn ? `🔥 Hot (≥ ${hotThresh}°C)` : `🔥 炎熱（≥ ${hotThresh}°C）`,
+                  hWx.hot.med,
+                  maxBarMin,
+                  "is-hot",
+                  isEn ? `(${hWx.hot.n} hrs)` : `（${hWx.hot.n} 小時）`
+                )
+              : ""
+          }
+        </div>
+        <div class="hist-wx-takeaway">${escapeHtml(takeaway)}</div>
+        ${cityLine}
+      `;
+    } else {
+      const progressHtml = `
+        <div class="hist-wx-progress">
+          <span class="hist-wx-prog-chip is-cold">${escapeHtml(
+            isEn
+              ? `🥶 Cold (≤ ${coldThresh}°C): ${coldHrs} / ${minHrs} hrs`
+              : `🥶 凍天（≤ ${coldThresh}°C）：已紀錄 ${coldHrs} / ${minHrs} 小時`
+          )}</span>
+          <span class="hist-wx-prog-chip is-warm">${escapeHtml(
+            isEn
+              ? `☀️ Warm (≥ ${coldThresh + 1}°C): ${warmHrs} / ${minHrs} hrs`
+              : `☀️ 暖天（≥ ${coldThresh + 1}°C）：已紀錄 ${warmHrs} / ${minHrs} 小時`
+          )}</span>
+        </div>
+      `;
+
+      if (isDemoBaseline()) {
+        const warmBase = Math.max(30, trend.usualMin ?? trend.latestMin ?? 60);
+        const coldSample = warmBase + 30;
+        const maxBarMin = Math.max(coldSample, warmBase, 120);
+        bodyHtml = `
+          ${progressHtml}
+          <div class="hist-wx-demo-box">
+            <span class="hist-wx-demo-badge">${escapeHtml(
+              isEn ? "Layout Preview (Sample Data)" : "版面預覽示意（模擬數據）"
+            )}</span>
+            <div class="hist-wx-bars">
+              ${buildBarRow(
+                isEn ? `🥶 Cold (≤ ${coldThresh}°C)` : `🥶 凍天（≤ ${coldThresh}°C）`,
+                coldSample,
+                maxBarMin,
+                "is-cold",
+                ""
+              )}
+              ${buildBarRow(
+                isEn ? `☀️ Warm (≥ ${coldThresh + 1}°C)` : `☀️ 暖天（≥ ${coldThresh + 1}°C）`,
+                warmBase,
+                maxBarMin,
+                "is-warm",
+                ""
+              )}
+            </div>
+            <p class="hist-wx-note">${escapeHtml(
+              isEn
+                ? `Temperature sync just started today — bars above show layout only. Real comparison unlocks automatically once both cold and warm days reach ${minHrs} hourly records.`
+                : `今日剛開始同步天文台氣溫，以上為版面示意；冷暖天氣各儲夠 ${minHrs} 小時後會自動顯示真實對比。`
+            )}</p>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          ${progressHtml}
+          <p class="hist-wx-note">${escapeHtml(
+            isEn
+              ? `Syncing HKO temperature hourly. Real cold vs warm comparison unlocks automatically once each reaches ${minHrs} hourly records.`
+              : `已開始每小時同步天文台氣溫，冷暖天氣各累積滿 ${minHrs} 小時後會自動解鎖真實對比。`
+          )}</p>
+        `;
+      }
+    }
+
+    return `
+      <div class="hist-wx-card">
+        <div class="hist-wx-head">
+          <strong class="hist-wx-title">${escapeHtml(
+            isEn ? "🌡️ Cold vs Warm Weather Comparison" : "🌡️ 凍天 vs 暖天輪候對比"
+          )}</strong>
+          ${nowBadge}
+        </div>
+        ${bodyHtml}
+      </div>
+    `;
+  }
+
   function renderTrendModalBody(hospital, containerEl, ctx) {
     const { lang = "zh", currentWaitMinutes = null, escapeHtml, formatDuration } = ctx;
     const isEn = lang === "en";
@@ -391,8 +591,8 @@ window.HKRadarHistory = (function () {
                 ? "Usual This Hour"
                 : "平時呢個鐘"
               : isEn
-              ? "Baseline Progress"
-              : "基準線累積進度"
+              ? "Comparison Progress"
+              : "對比功能進度"
           }</span>
           <strong>${escapeHtml(baseCellLabel)}</strong>
         </div>
@@ -447,26 +647,24 @@ window.HKRadarHistory = (function () {
     }
 
     const labelStep = Math.max(1, Math.ceil(pts.length / 6));
-    const xLabels = [];
+    const labelIndices = [];
     for (let i = 0; i < pts.length; i += labelStep) {
-      xLabels.push(
-        `<text x="${xOf(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" class="hist-axis-text">${escapeHtml(
-          parseHourShort(pts[i].hour)
-        )}</text>`
-      );
+      labelIndices.push(i);
     }
-    if ((pts.length - 1) % labelStep !== 0 && pts.length > 2) {
-      const lastIdx = pts.length - 1;
-      if (lastIdx - Math.floor(lastIdx / labelStep) * labelStep >= Math.max(2, labelStep * 0.4)) {
-        xLabels.push(
-          `<text x="${xOf(lastIdx).toFixed(1)}" y="${
-            H - 10
-          }" text-anchor="end" class="hist-axis-text">${escapeHtml(
-            parseHourShort(pts[lastIdx].hour)
-          )}</text>`
-        );
+    const lastIdx = pts.length - 1;
+    if (lastIdx > 0 && labelIndices[labelIndices.length - 1] !== lastIdx) {
+      if (lastIdx - labelIndices[labelIndices.length - 1] < Math.max(2, labelStep * 0.65)) {
+        labelIndices[labelIndices.length - 1] = lastIdx;
+      } else {
+        labelIndices.push(lastIdx);
       }
     }
+    const xLabels = labelIndices.map((idx) => {
+      const anchor = idx === 0 ? "start" : idx === lastIdx ? "end" : "middle";
+      return `<text x="${xOf(idx).toFixed(1)}" y="${H - 10}" text-anchor="${anchor}" class="hist-axis-text">${escapeHtml(
+        parseHourShort(pts[idx].hour)
+      )}</text>`;
+    });
 
     const linePath = pts
       .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(i).toFixed(1)},${yOf(p.p50Min).toFixed(1)}`)
@@ -534,7 +732,9 @@ window.HKRadarHistory = (function () {
           const n = entry?.n || 0;
           const titleText =
             med != null
-              ? `${label} ${String(hr).padStart(2, "0")}:00 · ${formatDuration(med, lang)} (n=${n})`
+              ? isEn
+                ? `${label} ${String(hr).padStart(2, "0")}:00 · Usually ~${formatDuration(med, lang)} (${n} records)`
+                : `${label} ${String(hr).padStart(2, "0")}:00 · 一般約 ${formatDuration(med, lang)}（${n} 次紀錄）`
               : `${label} ${String(hr).padStart(2, "0")}:00 · --`;
           return `<span class="hist-hm-cell ${heatClass(med)}" title="${escapeHtml(
             titleText
@@ -568,13 +768,15 @@ window.HKRadarHistory = (function () {
       `;
     }
 
+    const weatherCompareHtml = renderWeatherCompareHtml(hospital, trend, ctx);
+
     containerEl.innerHTML = `
       ${
         demoNote
           ? `<div class="tip-setup-hint">${escapeHtml(
               isEn
-                ? `Preview mode (?demo_baseline=1): showing preliminary ${state.daysCollected}-day baseline early. In production this unlocks automatically at 28 days.`
-                : `預覽模式（?demo_baseline=1）：提早顯示目前 ${state.daysCollected} 日暫時基準線；正式版會於儲滿 28 日後自動解鎖。`
+                ? `Preview mode (?demo_baseline=1): showing preliminary ${state.daysCollected}-day reference early. Unlocks automatically at 28 days.`
+                : `預覽模式（?demo_baseline=1）：提早顯示目前 ${state.daysCollected} 日參考數據；正式版會於儲滿 28 日後自動解鎖。`
             )}</div>`
           : ""
       }
@@ -599,16 +801,17 @@ window.HKRadarHistory = (function () {
         ${
           baselineReady
             ? `<span><i class="hist-leg-dash"></i>${
-                isEn ? "Usual baseline median" : "平時同鐘數中位數"
+                isEn ? "Usual wait at this hour" : "平時呢個鐘大約"
               }</span>`
             : `<span>${
                 isEn
-                  ? `Showing ${pts.length} hourly snapshots · Baseline unlocks at 28 days`
+                  ? `Showing ${pts.length} hourly snapshots · Unlocks 'vs usual' at 28 days`
                   : `顯示過去 ${pts.length} 小時真實紀錄 · 滿 28 日自動解鎖「比平時忙／靜」對比`
               }</span>`
         }
       </div>
       ${heatmapHtml}
+      ${weatherCompareHtml}
     `;
 
     const readout = containerEl.querySelector("#histHoverReadout");
@@ -637,12 +840,12 @@ window.HKRadarHistory = (function () {
             : isEn
             ? "close to usual"
             : "與平時相若";
-        extra = ` · ${isEn ? "Usual" : "平時"} ${escapeHtml(
+        extra = ` · ${isEn ? "Usual ~" : "平時大約 "}${escapeHtml(
           formatDuration(bVal, lang)
         )} (${escapeHtml(diffText)})`;
       }
       readout.innerHTML = `<strong>${escapeHtml(timeStr)}</strong> · ${
-        isEn ? "Wait" : "中位輪候"
+        isEn ? "Wait" : "當時輪候"
       }: <strong class="hist-readout-val">${escapeHtml(waitStr)}</strong>${extra}`;
     }
 
@@ -697,6 +900,7 @@ window.HKRadarHistory = (function () {
     load,
     getState: () => state,
     isBaselineReady,
+    getLatestWeather,
     getHospitalTrend,
     getCitywideSummary,
     buildSparklineSvg,
