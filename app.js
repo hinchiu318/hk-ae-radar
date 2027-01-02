@@ -1822,9 +1822,9 @@
       } else if (warns.includes("WHOT")) {
         warnTxt = isEn ? " · 🔥 Hot" : " · 🔥 酷熱";
       }
-      wxChip = `<span class="hist-wx-pill">🌡️ ${escapeHtml(String(wx.temp))}°C${escapeHtml(
-        warnTxt
-      )}</span>`;
+      wxChip = `<span class="hist-wx-pill">🌡️ ${escapeHtml(
+        `${isEn ? "HKO HQ" : "天文台總部"} ${wx.temp}°C`
+      )}${escapeHtml(warnTxt)}</span>`;
     }
 
     if (sum.ready) {

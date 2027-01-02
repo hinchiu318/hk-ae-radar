@@ -357,8 +357,6 @@ window.HKRadarHistory = (function () {
     const wxSum = state.baseline?.weatherSummary || null;
     const latestWx = getLatestWeather();
 
-    const coldThresh = Number.isFinite(wc?.coldThresholdC) ? wc.coldThresholdC : 15;
-    const hotThresh = Number.isFinite(wc?.hotThresholdC) ? wc.hotThresholdC : 28;
     const minHrs = Number.isFinite(wc?.minHoursPerBand) ? wc.minHoursPerBand : 12;
 
     const coldHrs = Number(wc?.citywide?.cold?.hours ?? wxSum?.coldHours ?? 0);
@@ -378,7 +376,7 @@ window.HKRadarHistory = (function () {
         warnTxt = isEn ? " · 🔥 Very Hot Warning" : " · 🔥 酷熱警告";
       }
       nowBadge = `<span class="hist-wx-now">🌡️ ${escapeHtml(
-        `${isEn ? "HKO Now" : "現時天文台"} ${latestWx.temp}°C`
+        `${isEn ? "HKO HQ" : "天文台總部"} ${latestWx.temp}°C`
       )}${escapeHtml(warnTxt)}</span>`;
     }
 
@@ -438,14 +436,14 @@ window.HKRadarHistory = (function () {
       bodyHtml = `
         <div class="hist-wx-bars">
           ${buildBarRow(
-            isEn ? `🥶 Cold (≤ ${coldThresh}°C)` : `🥶 凍天（≤ ${coldThresh}°C）`,
+            isEn ? "🥶 Cold" : "🥶 凍天",
             coldMed,
             maxBarMin,
             "is-cold",
             isEn ? `(${hWx.cold.n} hrs)` : `（${hWx.cold.n} 小時）`
           )}
           ${buildBarRow(
-            isEn ? `☀️ Warm (≥ ${coldThresh + 1}°C)` : `☀️ 暖天（≥ ${coldThresh + 1}°C）`,
+            isEn ? "☀️ Warm" : "☀️ 暖天",
             warmMed,
             maxBarMin,
             "is-warm",
@@ -454,7 +452,7 @@ window.HKRadarHistory = (function () {
           ${
             showHot
               ? buildBarRow(
-                  isEn ? `🔥 Hot (≥ ${hotThresh}°C)` : `🔥 炎熱（≥ ${hotThresh}°C）`,
+                  isEn ? "🔥 Hot" : "🔥 炎熱天",
                   hWx.hot.med,
                   maxBarMin,
                   "is-hot",
@@ -471,13 +469,13 @@ window.HKRadarHistory = (function () {
         <div class="hist-wx-progress">
           <span class="hist-wx-prog-chip is-cold">${escapeHtml(
             isEn
-              ? `🥶 Cold (≤ ${coldThresh}°C): ${coldHrs} / ${minHrs} hrs`
-              : `🥶 凍天（≤ ${coldThresh}°C）：已紀錄 ${coldHrs} / ${minHrs} 小時`
+              ? `🥶 Cold: ${coldHrs} / ${minHrs} hrs`
+              : `🥶 凍天：已紀錄 ${coldHrs} / ${minHrs} 小時`
           )}</span>
           <span class="hist-wx-prog-chip is-warm">${escapeHtml(
             isEn
-              ? `☀️ Warm (≥ ${coldThresh + 1}°C): ${warmHrs} / ${minHrs} hrs`
-              : `☀️ 暖天（≥ ${coldThresh + 1}°C）：已紀錄 ${warmHrs} / ${minHrs} 小時`
+              ? `☀️ Warm: ${warmHrs} / ${minHrs} hrs`
+              : `☀️ 暖天：已紀錄 ${warmHrs} / ${minHrs} 小時`
           )}</span>
         </div>
       `;
@@ -494,14 +492,14 @@ window.HKRadarHistory = (function () {
             )}</span>
             <div class="hist-wx-bars">
               ${buildBarRow(
-                isEn ? `🥶 Cold (≤ ${coldThresh}°C)` : `🥶 凍天（≤ ${coldThresh}°C）`,
+                isEn ? "🥶 Cold" : "🥶 凍天",
                 coldSample,
                 maxBarMin,
                 "is-cold",
                 ""
               )}
               ${buildBarRow(
-                isEn ? `☀️ Warm (≥ ${coldThresh + 1}°C)` : `☀️ 暖天（≥ ${coldThresh + 1}°C）`,
+                isEn ? "☀️ Warm" : "☀️ 暖天",
                 warmBase,
                 maxBarMin,
                 "is-warm",
