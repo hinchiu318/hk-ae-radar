@@ -11,6 +11,7 @@
     META_BY_TC,
     META_BY_EN_NORM,
     parseDurationMinutes,
+    isOnCheungChau,
     estimateTravel,
     getWaitStatus,
     formatDuration,
@@ -66,7 +67,9 @@
       ageMinsAgo: (m) => `約 ${m} 分鐘前`,
       ageHrsAgo: (h) => `約 ${h} 小時前`,
       staleFallback: "現正顯示上次緩存資料，稍後將自動重試更新。",
-      kpiFastest: "全港最短輪候（次緊急/非緊急中位數）",
+      kpiFastest: "全港陸路最短輪候（不含長洲）",
+      kpiFastestAll: "全港最短輪候（含長洲）",
+      ferryOnlyTag: "⛴️ 須搭船前往",
       kpiSlowest: "全港最長輪候（次緊急/非緊急中位數）",
       kpiDist: "18 間急症室實時狀態分佈",
       kpiResus: "搶救／危急個案提示",
@@ -151,7 +154,7 @@
       errorMsg: (err) => `未能讀取醫管局即時 API（${err}）。請檢查網絡後點擊重試。`,
       retryBtn: "重試連線",
       resultsCount: (shown, total) => `顯示 ${shown} / ${total} 間公立醫院急症室`,
-      resultsHint: "主要色標及排序以第 IV 及 V 類（次緊急及非緊急）中位數輪候時間為準",
+      resultsHint: "以第 IV／V 類中位數輪候排序；須搭船前往嘅長洲醫院自動置底（居於長洲可選地區或釘選置頂）",
       emptyText: "找不到符合篩選條件嘅急症室，請嘗試更改分區或清除搜尋關鍵字。",
       resetFilters: "重設全部篩選",
       alertT1Multi: "🚨 多名危殆病人搶救中",
@@ -226,6 +229,8 @@
       alertStatusWatching: "監察中",
       shareSummary: (minW, minH, maxW, maxH) =>
         `而家全港最短輪候 ${minW}（${minH}），最長 ${maxW}（${maxH}）`,
+      shareSummaryRoad: (minW, minH, maxW, maxH) =>
+        `而家全港陸路最短輪候 ${minW}（${minH}，不含長洲），最長 ${maxW}（${maxH}）`,
       shareTextFull: (summary, recLine, url) =>
         `${summary}${recLine ? `\n${recLine}` : ""}\n即時查看：${url}`,
       shareRecLine: (locName, hospName, totalText) =>
@@ -328,7 +333,9 @@
       ageMinsAgo: (m) => `~${m} min ago`,
       ageHrsAgo: (h) => `~${h} hr ago`,
       staleFallback: "Showing cached data while HA API is temporarily unreachable.",
-      kpiFastest: "Shortest Wait (T4/T5 Median)",
+      kpiFastest: "Shortest Wait (17 Road-Accessible)",
+      kpiFastestAll: "Shortest Wait (All 18 A&Es)",
+      ferryOnlyTag: "⛴️ Ferry Only",
       kpiSlowest: "Longest Wait (T4/T5 Median)",
       kpiDist: "18 A&E Live Status Distribution",
       kpiResus: "Active Resuscitation / T1–T2 Alerts",
@@ -413,7 +420,7 @@
       errorMsg: (err) => `Failed to fetch HA Open Data API (${err}). Please check your connection and retry.`,
       retryBtn: "Retry",
       resultsCount: (shown, total) => `Showing ${shown} of ${total} Public Hospital A&E Departments`,
-      resultsHint: "Color indicators & default sorting use Triage IV & V (Semi-urgent & Non-urgent) median wait times",
+      resultsHint: "Sorted by Triage IV & V median wait; ferry-only St John Hospital (Cheung Chau) is placed at the bottom unless selected or pinned",
       emptyText: "No A&E departments match your current filter. Try clearing your search or region filter.",
       resetFilters: "Reset All Filters",
       alertT1Multi: "🚨 Managing Multiple Critical Resuscitation Cases",
@@ -488,6 +495,8 @@
       alertStatusWatching: "Watching",
       shareSummary: (minW, minH, maxW, maxH) =>
         `HK A&E now: shortest ${minW} (${minH}), longest ${maxW} (${maxH})`,
+      shareSummaryRoad: (minW, minH, maxW, maxH) =>
+        `HK A&E now (road-accessible): shortest ${minW} (${minH}), longest ${maxW} (${maxH})`,
       shareTextFull: (summary, recLine, url) =>
         `${summary}${recLine ? `\n${recLine}` : ""}\nLive radar: ${url}`,
       shareRecLine: (locName, hospName, totalText) =>
@@ -1726,20 +1735,32 @@
     return h[fieldBase] || h[`${fieldBase}En`] || "--";
   }
 
+  function isUserOnCheungChau() {
+    const loc = state.userLocation;
+    if (!loc) return false;
+    if (loc.isCheungChau || loc.id === "cheung_chau") return true;
+    return typeof isOnCheungChau === "function" && isOnCheungChau(loc.lat, loc.lng);
+  }
+
   function buildCitywideSharePayload(enriched, recLine = "") {
     const dict = t();
     const valid = enriched.filter((h) => h.t45p50Minutes != null);
     if (valid.length === 0) return null;
-    const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+    const onCC = isUserOnCheungChau();
+    const roadValid = valid.filter((h) => !h.requiresFerry);
+    const shortestPool = onCC || roadValid.length === 0 ? valid : roadValid;
+    const minWait = Math.min(...shortestPool.map((h) => h.t45p50Minutes));
     const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
-    const fastestList = valid.filter((h) => h.t45p50Minutes === minWait);
+    const fastestList = shortestPool.filter((h) => h.t45p50Minutes === minWait);
     const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
     const minWaitStr = hospWaitText(fastestList[0], "t45p50");
     const maxWaitStr = hospWaitText(slowestList[0], "t45p50");
     const sep = state.lang === "en" ? ", " : "、";
     const minHospNames = fastestList.map(hospShortDisplay).join(sep);
     const maxHospNames = slowestList.map(hospShortDisplay).join(sep);
-    const summary = dict.shareSummary(minWaitStr, minHospNames, maxWaitStr, maxHospNames);
+    const summary = onCC
+      ? dict.shareSummary(minWaitStr, minHospNames, maxWaitStr, maxHospNames)
+      : dict.shareSummaryRoad(minWaitStr, minHospNames, maxWaitStr, maxHospNames);
     const shareText = dict.shareTextFull(summary, recLine, getCanonicalUrl());
     return { summary, shareText };
   }
@@ -1872,11 +1893,18 @@
       el.staleBanner.classList.add("hidden");
     }
 
+    const onCC = isUserOnCheungChau();
+    if (el.kpiFastestLabel) {
+      el.kpiFastestLabel.textContent = onCC ? dict.kpiFastestAll : dict.kpiFastest;
+    }
+
     const valid = enriched.filter((h) => h.t45p50Minutes != null);
+    const roadValid = valid.filter((h) => !h.requiresFerry);
+    const shortestPool = onCC || roadValid.length === 0 ? valid : roadValid;
     if (valid.length > 0) {
-      const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+      const minWait = Math.min(...shortestPool.map((h) => h.t45p50Minutes));
       const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
-      const fastestList = valid.filter((h) => h.t45p50Minutes === minWait);
+      const fastestList = shortestPool.filter((h) => h.t45p50Minutes === minWait);
       const slowestList = valid.filter((h) => h.t45p50Minutes === maxWait);
 
       el.kpiFastestWait.textContent = hospWaitText(fastestList[0], "t45p50");
@@ -1923,9 +1951,9 @@
       el.topShareWhatsapp.href = `https://wa.me/?text=${encodeURIComponent(topPayload.shareText)}`;
       const valid = enriched.filter((h) => h.t45p50Minutes != null);
       if (valid.length > 0) {
-        const minWait = Math.min(...valid.map((h) => h.t45p50Minutes));
+        const minWait = Math.min(...shortestPool.map((h) => h.t45p50Minutes));
         const maxWait = Math.max(...valid.map((h) => h.t45p50Minutes));
-        const fList = valid.filter((h) => h.t45p50Minutes === minWait);
+        const fList = shortestPool.filter((h) => h.t45p50Minutes === minWait);
         const sList = valid.filter((h) => h.t45p50Minutes === maxWait);
         const sep = isEn ? ", " : "、";
         const countsMap = { green: 0, yellow: 0, orange: 0, red: 0 };
@@ -1938,20 +1966,33 @@
           counts: countsMap,
           card1: {
             highlight: true,
-            badge: isEn ? "🟢 Shortest Wait" : "🟢 全港最短輪候",
+            badge: onCC
+              ? isEn
+                ? "🟢 Shortest Wait"
+                : "🟢 全港最短輪候"
+              : isEn
+              ? "🟢 Shortest (Road-Accessible)"
+              : "🟢 陸路最短輪候",
             statusKey: fList[0].status.key,
             waitText: hospWaitText(fList[0], "t45p50"),
             titleSize: "medium",
             title: fList.map(hospShortDisplay).join(sep),
             subLine: isEn ? `95% seen: ≤ ${hospWaitText(fList[0], "t45p95")}` : `大部份 (95%)：${hospWaitText(fList[0], "t45p95")} 內`,
-            noteLine:
-              fList.length === 1
+            noteLine: onCC
+              ? fList.length === 1
                 ? isEn
                   ? "Shortest wait in Hong Kong"
                   : "全港最短輪候醫院"
                 : isEn
                 ? `${fList.length} hospitals tied shortest`
-                : `共 ${fList.length} 間醫院並列最短`,
+                : `共 ${fList.length} 間醫院並列最短`
+              : fList.length === 1
+              ? isEn
+                ? "Excl. Cheung Chau (ferry only)"
+                : "陸路最短（不含須搭船長洲）"
+              : isEn
+              ? `${fList.length} road-accessible A&Es tied`
+              : `共 ${fList.length} 間陸路醫院並列最短`,
             noteStyle: "green",
           },
           card2: {
@@ -2425,10 +2466,16 @@
     });
 
     const pinnedSet = new Set(state.pinnedCodes);
+    const onCC = isUserOnCheungChau();
     const sorted = [...filtered].sort((a, b) => {
       const aPin = pinnedSet.has(a.code) ? 0 : 1;
       const bPin = pinnedSet.has(b.code) ? 0 : 1;
       if (aPin !== bPin) return aPin - bPin;
+      if (!onCC && state.sortBy !== "distance") {
+        const aFerry = Boolean(a.requiresFerry);
+        const bFerry = Boolean(b.requiresFerry);
+        if (aFerry !== bFerry) return aFerry ? 1 : -1;
+      }
       if (state.sortBy === "distance" && a.travel && b.travel) {
         return a.travel.distanceKm - b.travel.distanceKm;
       }
@@ -2482,6 +2529,7 @@
   function renderHospitalGrid(enriched) {
     const dict = t();
     const isEn = state.lang === "en";
+    const onCC = isUserOnCheungChau();
     const list = getFilteredAndSorted(enriched);
 
     el.resultsCountText.textContent = dict.resultsCount(list.length, enriched.length);
@@ -2600,6 +2648,7 @@
                   <button type="button" class="alert-btn ${existingAlert ? "is-active" : ""}" data-alert-hosp="${escapeHtml(h.code)}" title="${escapeHtml(dict.alertBtnTitle)}" aria-label="${escapeHtml(dict.alertBtnTitle)}"><span aria-hidden="true">${existingAlert ? "🔔" : "🔕"}</span>${alertBtnText ? `<span class="alert-btn-txt">${escapeHtml(alertBtnText)}</span>` : ""}</button>
                   <span class="rank-badge">#${index + 1}</span>
                   ${isPinned ? `<span class="pinned-tag">${escapeHtml(dict.pinnedTag)}</span>` : ""}
+                  ${h.requiresFerry && !onCC ? `<span class="ferry-tag">${escapeHtml(dict.ferryOnlyTag)}</span>` : ""}
                   <span class="region-tag">${escapeHtml(regionLabel)} · ${escapeHtml(districtLabel)}</span>
                 </div>
                 <span class="status-pill status-${status.key}">

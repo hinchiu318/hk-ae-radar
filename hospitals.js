@@ -744,6 +744,7 @@ window.HKRadarGeo = (function () {
     META_BY_EN_NORM,
     parseDurationMinutes,
     haversineKm,
+    isOnCheungChau,
     estimateTravel,
     getWaitStatus,
     formatDuration,
