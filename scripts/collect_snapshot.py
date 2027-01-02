@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
-import statistics
 import time
 import urllib.error
 import urllib.request
@@ -28,9 +28,13 @@ from pathlib import Path
 from typing import Any
 
 HA_AED_TC_URL = "https://www.ha.org.hk/opendata/aed/aedwtdata2-tc.json"
+HKO_RHRREAD_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=en"
+HKO_WARNSUM_URL = "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=en"
 HKT = timezone(timedelta(hours=8))
 REQUEST_TIMEOUT_SECONDS = 15
+HKO_TIMEOUT_SECONDS = 8
 MAX_RETRIES = 2
+DEFAULT_HALF_LIFE_DAYS = 21.0
 
 # 18 public hospitals TC name -> 3-letter code
 CODE_BY_TC: dict[str, str] = {
@@ -138,7 +142,66 @@ def fetch_ha_json() -> dict[str, Any]:
     raise RuntimeError(f"Failed to fetch HA API after {MAX_RETRIES + 1} attempts: {last_err}")
 
 
-def build_snapshot(payload: dict[str, Any], now_hkt: datetime) -> dict[str, Any]:
+def _fetch_optional_json(url: str, timeout: int = HKO_TIMEOUT_SECONDS) -> dict[str, Any] | None:
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "HK-AE-Waiting-Time-Radar-Collector/1.0 (+https://hinchiu318.github.io/hk-ae-radar/)",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def fetch_hko_weather() -> dict[str, Any] | None:
+    """Best-effort fetch of HKO current temperature, humidity, and active warning codes."""
+    wx: dict[str, Any] = {}
+
+    rhr = _fetch_optional_json(HKO_RHRREAD_URL)
+    if rhr:
+        temp_data = rhr.get("temperature", {}).get("data", [])
+        if isinstance(temp_data, list) and temp_data:
+            hko_item = next(
+                (item for item in temp_data if isinstance(item, dict) and item.get("place") == "Hong Kong Observatory"),
+                None,
+            )
+            if hko_item and isinstance(hko_item.get("value"), (int, float)):
+                wx["temp"] = hko_item["value"]
+            else:
+                vals = [item["value"] for item in temp_data if isinstance(item, dict) and isinstance(item.get("value"), (int, float))]
+                if vals:
+                    wx["temp"] = round(sum(vals) / len(vals), 1)
+        hum_data = rhr.get("humidity", {}).get("data", [])
+        if isinstance(hum_data, list) and hum_data:
+            first_hum = hum_data[0]
+            if isinstance(first_hum, dict) and isinstance(first_hum.get("value"), (int, float)):
+                wx["rh"] = first_hum["value"]
+
+    warnsum = _fetch_optional_json(HKO_WARNSUM_URL)
+    if warnsum:
+        codes = sorted(
+            {
+                str(v.get("code") or k).strip()
+                for k, v in warnsum.items()
+                if isinstance(v, dict)
+            }
+        )
+        if codes:
+            wx["warns"] = codes
+
+    return wx if wx else None
+
+
+def build_snapshot(
+    payload: dict[str, Any],
+    now_hkt: datetime,
+    wx: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     hour_key = now_hkt.strftime("%Y-%m-%dT%H")
     rows: dict[str, dict[str, int | None]] = {}
 
@@ -158,13 +221,16 @@ def build_snapshot(payload: dict[str, Any], now_hkt: datetime) -> dict[str, Any]
     if len(rows) == 0:
         raise RuntimeError("HA API returned zero recognized hospitals")
 
-    return {
+    snap: dict[str, Any] = {
         "hour": hour_key,
         "ts": now_hkt.strftime("%Y-%m-%d %H:%M:%S"),
         "haUpdate": (payload.get("updateTime") or "").strip(),
         "isOffday": is_weekend_or_holiday(now_hkt),
         "h": rows,
     }
+    if wx:
+        snap["wx"] = wx
+    return snap
 
 
 def load_json(path: Path, default: Any) -> Any:
@@ -203,16 +269,40 @@ def load_archive_snapshots(archive_dir: Path, cutoff_dt: datetime) -> list[dict[
     return [by_hour[k] for k in sorted(by_hour.keys())]
 
 
+def weighted_median(pairs: list[tuple[int, float]]) -> int:
+    """Weighted median of (value, weight) pairs so recent weeks adapt to seasonal shifts."""
+    ordered = sorted(pairs, key=lambda x: x[0])
+    total_w = sum(w for _, w in ordered)
+    if total_w <= 0:
+        return round(ordered[len(ordered) // 2][0])
+    cutoff = total_w * 0.5
+    acc = 0.0
+    for val, w in ordered:
+        acc += w
+        if acc >= cutoff:
+            return round(val)
+    return round(ordered[-1][0])
+
+
+def weighted_mean(pairs: list[tuple[int, float]]) -> float:
+    total_w = sum(w for _, w in pairs)
+    if total_w <= 0:
+        return round(sum(v for v, _ in pairs) / len(pairs), 1)
+    return round(sum(v * w for v, w in pairs) / total_w, 1)
+
+
 def compute_baseline(
     snapshots: list[dict[str, Any]],
     now_hkt: datetime,
     baseline_days: int,
+    half_life_days: float = DEFAULT_HALF_LIFE_DAYS,
 ) -> dict[str, Any]:
     dates = sorted({s["hour"][:10] for s in snapshots if "hour" in s})
     days_collected = len(dates)
+    hl = max(1.0, float(half_life_days))
 
-    # buckets[code]["weekday"|"weekend"][hour_str] = list[int]
-    buckets: dict[str, dict[str, dict[int, list[int]]]] = {
+    # buckets[code]["weekday"|"weekend"][hour_int] = list[(p50_min, weight)]
+    buckets: dict[str, dict[str, dict[int, list[tuple[int, float]]]]] = {
         code: {
             "weekday": {hr: [] for hr in range(24)},
             "weekend": {hr: [] for hr in range(24)},
@@ -220,14 +310,31 @@ def compute_baseline(
         for code in ALL_CODES
     }
 
+    temp_snapshots = 0
+    cold_hours = 0
+    latest_wx: dict[str, Any] | None = None
+
     for snap in snapshots:
         hour_key = snap.get("hour", "")
         if len(hour_key) < 13:
             continue
         try:
             hr = int(hour_key[11:13])
+            snap_dt = datetime.strptime(hour_key[:13], "%Y-%m-%dT%H").replace(tzinfo=HKT)
+            age_days = max(0.0, (now_hkt - snap_dt).total_seconds() / 86400.0)
         except ValueError:
             continue
+
+        weight = math.pow(0.5, age_days / hl)
+        wx = snap.get("wx")
+        if isinstance(wx, dict):
+            if isinstance(wx.get("temp"), (int, float)):
+                temp_snapshots += 1
+            warns = wx.get("warns") if isinstance(wx.get("warns"), list) else []
+            if (isinstance(wx.get("temp"), (int, float)) and wx["temp"] <= 15) or ("WCOLD" in warns):
+                cold_hours += 1
+            latest_wx = wx
+
         day_type = "weekend" if snap.get("isOffday") else "weekday"
         hosp_map = snap.get("h", {})
         for code, vals in hosp_map.items():
@@ -235,25 +342,25 @@ def compute_baseline(
                 continue
             p50 = vals.get("p50")
             if isinstance(p50, (int, float)):
-                buckets[code][day_type][hr].append(int(p50))
+                buckets[code][day_type][hr].append((int(p50), weight))
 
     hospitals_out: dict[str, dict[str, dict[str, dict[str, Any]]]] = {}
     for code in ALL_CODES:
         hospitals_out[code] = {"weekday": {}, "weekend": {}}
         for day_type in ("weekday", "weekend"):
             for hr in range(24):
-                samples = buckets[code][day_type][hr]
-                if samples:
-                    med = round(statistics.median(samples))
-                    avg = round(sum(samples) / len(samples), 1)
+                pairs = buckets[code][day_type][hr]
+                if pairs:
                     hospitals_out[code][day_type][str(hr)] = {
-                        "med": med,
-                        "avg": avg,
-                        "n": len(samples),
+                        "med": weighted_median(pairs),
+                        "avg": weighted_mean(pairs),
+                        "n": len(pairs),
                     }
 
     return {
         "schemaVersion": 1,
+        "method": f"ew_median_hl{int(round(hl))}d",
+        "halfLifeDays": hl if hl % 1 else int(hl),
         "updatedAtHkt": now_hkt.strftime("%Y-%m-%d %H:%M:%S"),
         "windowDays": baseline_days,
         "snapshotCount": len(snapshots),
@@ -262,6 +369,11 @@ def compute_baseline(
         "dateRange": {
             "from": dates[0] if dates else None,
             "to": dates[-1] if dates else None,
+        },
+        "weatherSummary": {
+            "tempSnapshots": temp_snapshots,
+            "coldHours": cold_hours,
+            "latestWx": latest_wx,
         },
         "hospitals": hospitals_out,
     }
@@ -279,6 +391,12 @@ def main() -> None:
         type=int,
         default=90,
         help="Rolling window size (in days) for baseline.json",
+    )
+    parser.add_argument(
+        "--half-life-days",
+        type=float,
+        default=DEFAULT_HALF_LIFE_DAYS,
+        help="Exponential decay half-life (in days) for weighted baseline",
     )
     parser.add_argument(
         "--skip-existing-hour",
@@ -306,7 +424,8 @@ def main() -> None:
         return
 
     payload = fetch_ha_json()
-    snapshot = build_snapshot(payload, now_hkt)
+    wx = fetch_hko_weather()
+    snapshot = build_snapshot(payload, now_hkt, wx=wx)
 
     by_hour[snapshot["hour"]] = snapshot
     archive_doc["month"] = month_key
@@ -331,11 +450,11 @@ def main() -> None:
     cutoff_base = now_hkt - timedelta(days=max(1, args.baseline_days))
     base_snaps = load_archive_snapshots(archive_dir, cutoff_base)
     baseline_path = data_dir / "baseline.json"
-    baseline_doc = compute_baseline(base_snaps, now_hkt, args.baseline_days)
+    baseline_doc = compute_baseline(base_snaps, now_hkt, args.baseline_days, args.half_life_days)
     save_json(baseline_path, baseline_doc)
 
     print(
-        f"Collected snapshot {snapshot['hour']} ({len(snapshot['h'])} hospitals, HA update: {snapshot['haUpdate']})"
+        f"Collected snapshot {snapshot['hour']} ({len(snapshot['h'])} hospitals, HA update: {snapshot['haUpdate']}, wx: {wx})"
     )
     print(f"  archive:  {archive_path} ({archive_path.stat().st_size} bytes, {len(archive_doc['snapshots'])} hrs)")
     print(f"  recent7d: {recent_path} ({recent_path.stat().st_size} bytes, {len(recent_snaps)} hrs)")
